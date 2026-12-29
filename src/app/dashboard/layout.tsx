@@ -56,7 +56,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   const visibleItems = useMemo(() => {
     const allowed = summary?.accessModules;
-    return items.filter((item) => {\n      if (item.key === "appearance" && summary?.actorRole !== "super_admin" && summary?.actorRole !== "company_admin") return false;\n      return item.key === "dashboard" || !allowed || allowed.includes(item.key);\n    });
+    return items.filter((item) => {
+      if (item.key === "appearance" && summary?.actorRole !== "super_admin" && summary?.actorRole !== "company_admin") return false;
+      return item.key === "dashboard" || !allowed || allowed.includes(item.key);
+    });
   }, [summary]);
 
   const title = items.find((item) => item.href === pathname)?.label
