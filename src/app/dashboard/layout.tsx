@@ -9,7 +9,7 @@ import {
   RadioTower, Route, Settings2, ShieldCheck, Users, Wrench, X
 } from "lucide-react";
 
-type Branding = { dashboard_title?: string | null; dashboard_color?: string | null };
+type Branding = { dashboard_title?: string | null; dashboard_color?: string | null; logo_url?: string | null };
 type Summary = { branding?: Branding; accessModules?: string[]; actorRole?: string };
 
 const DEFAULT_COLOR = "#dc2626";
@@ -90,7 +90,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const sidebar = (
     <aside className="fleet-sidebar flex h-full w-[276px] shrink-0 flex-col">
       <Link href="/dashboard" className="flex items-center gap-3 px-6 py-7">
-        <span className="fleet-brand-mark flex h-11 w-11 items-center justify-center rounded-2xl text-white shadow-lg"><MapPinned size={22}/></span>
+        {summary?.branding?.logo_url ? <img src={summary.branding.logo_url} alt="Logo" className="h-11 w-11 rounded-2xl bg-white object-contain p-1 shadow-lg"/> : <span className="fleet-brand-mark flex h-11 w-11 items-center justify-center rounded-2xl text-white shadow-lg"><MapPinned size={22}/></span>}
         <span className="min-w-0"><strong className="block truncate text-lg font-black tracking-tight text-white">{dashboardTitle}</strong><small className="text-[10px] font-bold tracking-[.22em] text-red-300">FLEET MANAGEMENT</small></span>
       </Link>
       <div className="px-6 pb-3 text-[10px] font-extrabold tracking-[.2em] text-slate-500">MENU PRINCIPAL</div>
