@@ -4,7 +4,7 @@ import { z } from "zod";
 import { getCurrentCompany } from "@/lib/supabase/company";
 
 const schema = z.object({
-  imei: z.string().trim().regex(/^\\d{8,32}$/, "L'IMEI doit contenir entre 8 et 32 chiffres."),
+  imei: z.string().trim().regex(/^\d{8,32}$/, "L'IMEI doit contenir entre 8 et 32 chiffres."),
   provider: z.string().trim().min(2).max(80),
   protocol: z.string().trim().max(80).optional().or(z.literal("")),
 });
