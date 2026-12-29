@@ -28,7 +28,7 @@ export async function PATCH(request:Request){
   try{
     const {supabase,user,companyId,role}=await getCurrentCompany();
     if(!user)return NextResponse.json({error:"Authentification requise."},{status:401});
-    if(!companyId||!(await hasModuleAccess(supabase,user.id,companyId,role,"appearance",true)))return NextResponse.json({error:"Vous ne disposez pas du droit de personnaliser le dashboard."},{status:403});
+    if(!companyId||!["super_admin","company_admin"].includes(role ?? "")||!(await hasModuleAccess(supabase,user.id,companyId,role,"appearance",true)))return NextResponse.json({error:"Seul le propriétaire ou l’administrateur autorisé peut personnaliser le dashboard de l’entreprise."},{status:403});
     const parsed=schema.safeParse(await request.json());
     if(!parsed.success)return NextResponse.json({error:"Titre ou couleur invalide."},{status:400});
     const {data,error}=await serviceClient().from("companies").update(parsed.data).eq("id",companyId).select("dashboard_title,dashboard_color").single();
