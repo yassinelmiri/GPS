@@ -15,14 +15,14 @@ const schema = z.object({
 
 export async function GET() {
   try {
-    const { supabase, user, companyId } = await getCurrentCompany();
+    const { supabase, user, companyId, role } = await getCurrentCompany();
     if (!user) return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
     if (!companyId) return NextResponse.json({ error: "Aucune entreprise associée." }, { status: 403 });
     const { data, error } = await supabase.from("invoices")
       .select("id,invoice_number,customer_name,customer_email,description,amount,currency,status,issued_at,due_at,document_url")
       .eq("company_id", companyId).order("issued_at", { ascending: false });
     if (error) throw error;
-    const canManage = await hasModuleAccess(supabase,user.id,companyId,(await getCurrentCompany()).role,"invoices",true);\n    return NextResponse.json({ invoices: data ?? [], canManage });
+    const canManage = await hasModuleAccess(supabase,user.id,companyId,role,"invoices",true);\n    return NextResponse.json({ invoices: data ?? [], canManage });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Erreur serveur." }, { status: 500 });
   }
