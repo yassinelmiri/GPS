@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { MapContainer, TileLayer, CircleMarker, Popup, useMap } from "react-leaflet";
+import { MapContainer, TileLayer, CircleMarker, Circle, Popup, useMap } from "react-leaflet";
 import type { LatLngExpression } from "leaflet";
 import "leaflet/dist/leaflet.css";
 
@@ -15,29 +15,45 @@ export type LivePosition = {
   recorded_at: string;
   vehicles: { registration: string; make: string | null; model: string | null } | null;
 };
+export type LiveGeofence = {
+  id: string;
+  name: string;
+  shape: { type: "circle"; center: { latitude: number; longitude: number }; radius_m: number };
+};
 
-function FitPositions({ positions }: { positions: LivePosition[] }) {
+function FitPositions({ positions, geofences }: { positions: LivePosition[]; geofences: LiveGeofence[] }) {
   const map = useMap();
   useEffect(() => {
-    if (positions.length > 0) {
-      const bounds = positions.map((p) => [p.latitude, p.longitude] as [number, number]);
-      map.fitBounds(bounds, { padding: [36, 36], maxZoom: 14 });
-    }
-  }, [map, positions]);
+    const points = [
+      ...positions.map((p) => [p.latitude, p.longitude] as [number, number]),
+      ...geofences.filter((g) => g.shape?.type === "circle").map((g) => [g.shape.center.latitude, g.shape.center.longitude] as [number, number]),
+    ];
+    if (points.length > 0) map.fitBounds(points, { padding: [36, 36], maxZoom: 14 });
+  }, [map, positions, geofences]);
   return null;
 }
 
-export default function LiveMap({ positions }: { positions: LivePosition[] }) {
+export default function LiveMap({ positions, geofences = [] }: { positions: LivePosition[]; geofences?: LiveGeofence[] }) {
   const center: LatLngExpression = positions.length
     ? [positions[0].latitude, positions[0].longitude]
-    : [33.5731, -7.5898];
+    : geofences.length
+      ? [geofences[0].shape.center.latitude, geofences[0].shape.center.longitude]
+      : [33.5731, -7.5898];
   return (
-    <MapContainer center={center} zoom={positions.length ? 12 : 5} scrollWheelZoom className="h-full w-full">
+    <MapContainer center={center} zoom={positions.length || geofences.length ? 12 : 5} scrollWheelZoom className="h-full w-full">
       <TileLayer
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
-      <FitPositions positions={positions} />
+      <FitPositions positions={positions} geofences={geofences} />
+      {geofences.filter((g) => g.shape?.type === "circle").map((geofence) => (
+        <Circle key={geofence.id}
+          center={[geofence.shape.center.latitude, geofence.shape.center.longitude]}
+          radius={geofence.shape.radius_m}
+          pathOptions={{ color: "#7c3aed", weight: 2, fillColor: "#8b5cf6", fillOpacity: 0.12, dashArray: "6 6" }}>
+          <Popup><strong>{geofence.name}</strong><br />Zone circulaire · Rayon {geofence.shape.radius_m} m</Popup>
+        </Circle>
+      ))}
       {positions.map((position) => (
         <CircleMarker key={position.vehicle_id} center={[position.latitude, position.longitude]} radius={9}
           pathOptions={{ color: "#ffffff", weight: 2, fillColor: position.speed_kmh && position.speed_kmh > 3 ? "#16a34a" : "#2563eb", fillOpacity: 1 }}>
