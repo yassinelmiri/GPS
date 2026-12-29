@@ -28,7 +28,7 @@ export async function GET() {
     for (const result of [company, vehicles, drivers, devices, alerts, maintenance, trips, positions]) if (result.error) throw result.error;
     const { data: ownPermissions, error: ownPermissionError } = await supabase.from("module_permissions").select("module_key,can_view").eq("company_id",companyId).eq("user_id",user.id);
     if (ownPermissionError) throw ownPermissionError;
-    const allModules = ["dashboard","vehicles","map","gps_devices","trips","drivers","alerts","maintenance","geofences","reports","team","invoices","appearance"];
+    const allModules = ["dashboard","vehicles","map","gps_devices","trips","drivers","alerts","maintenance","geofences","reports","team","invoices","appearance","fuel"];
     const accessModules = role === "super_admin" || (role === "company_admin" && !(ownPermissions ?? []).length) ? allModules : (ownPermissions ?? []).filter(p => p.can_view).map(p => p.module_key);
     const latest = new Map<string, NonNullable<typeof positions.data>[number]>();
     for (const position of positions.data ?? []) if (!latest.has(position.vehicle_id)) latest.set(position.vehicle_id, position);
