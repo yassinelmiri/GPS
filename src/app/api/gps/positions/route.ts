@@ -16,7 +16,30 @@ export async function GET(request: Request) {
       .eq("source", "live")
       .order("recorded_at", { ascending: historyMode });
     if (historyVehicleId) query = query.eq("vehicle_id", historyVehicleId);
-    const { data, error } = await query.limit(historyMode ? 5000 : 500);
+    let { data, error } = await query.limit(historyMode ? 5000 : 500);
+    // Keep the live map usable on databases where the telematics migration has not
+    // been applied yet. Legacy GPS fields are enough to render vehicle positions.
+    if (error && (error.code === "42703" || error.code === "PGRST204" || error.code === "PGRST200")) {
+      let legacyQuery = supabase
+        .from("gps_positions")
+        .select("id,vehicle_id,latitude,longitude,speed_kmh,heading,recorded_at,vehicles(id,registration,make,model)")
+        .eq("company_id", companyId)
+        .eq("source", "live")
+        .order("recorded_at", { ascending: historyMode });
+      if (historyVehicleId) legacyQuery = legacyQuery.eq("vehicle_id", historyVehicleId);
+      const legacy = await legacyQuery.limit(historyMode ? 5000 : 500);
+      data = (legacy.data ?? []).map(position => ({
+        ...position,
+        fuel_level_pct: null,
+        fuel_liters: null,
+        odometer_km: null,
+        engine_on: null,
+        battery_voltage: null,
+        coolant_temp_c: null,
+        engine_rpm: null,
+      })) as typeof data;
+      error = legacy.error;
+    }
     if (error) throw error;
     if (historyMode) return NextResponse.json({ positions: data ?? [] });
     const latest = new Map<string, (typeof data)[number]>();

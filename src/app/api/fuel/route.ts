@@ -25,8 +25,13 @@ export async function GET() {
     const { data, error } = await supabase.from("fuel_logs")
       .select("id,vehicle_id,logged_at,liters,price_per_liter,total_cost,odometer_km,fuel_level_pct,station,notes,source,vehicles(registration,make,model)")
       .eq("company_id", companyId).order("logged_at", { ascending: false }).limit(500);
-    if (error) throw error;
-    return NextResponse.json({ fuel_logs: data ?? [] });
+    if (error) {
+      if (error.code === "42P01" || error.code === "PGRST205") {
+        return NextResponse.json({ fuel_logs: [], migration_required: true });
+      }
+      throw error;
+    }
+    return NextResponse.json({ fuel_logs: data ?? [], migration_required: false });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Erreur serveur." }, { status: 500 });
   }
@@ -49,7 +54,12 @@ export async function POST(request: Request) {
       source: "manual", total_cost: totalCost,
       station: parsed.data.station || null, notes: parsed.data.notes || null,
     }).select("id,vehicle_id,logged_at,liters,price_per_liter,total_cost,odometer_km,fuel_level_pct,station,notes,source").single();
-    if (error) throw error;
+    if (error) {
+      if (error.code === "42P01" || error.code === "PGRST205") {
+        return NextResponse.json({ error: "La base de données n'est pas encore à jour. Appliquez la migration 0011_telematics_fuel_and_driving.sql dans Supabase SQL Editor." }, { status: 503 });
+      }
+      throw error;
+    }
     if (parsed.data.odometer_km != null) {
       const { error: updateError } = await supabase.from("vehicles").update({ odometer_km: parsed.data.odometer_km }).eq("id", vehicle.id).eq("company_id", companyId);
       if (updateError) throw updateError;
