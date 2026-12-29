@@ -3,7 +3,7 @@ import { getCurrentCompany } from "@/lib/supabase/company";
 
 export async function GET() {
   try {
-    const { supabase, user, companyId } = await getCurrentCompany();
+    const { supabase, user, companyId, role } = await getCurrentCompany();
     if (!user) return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
     if (!companyId) return NextResponse.json({ error: "Aucune entreprise associée." }, { status: 403 });
     const today = new Date(); today.setHours(0,0,0,0);
@@ -18,7 +18,7 @@ export async function GET() {
       supabase.from("gps_positions").select("id,vehicle_id,latitude,longitude,speed_kmh,recorded_at,vehicles(registration)").eq("company_id", companyId).eq("source", "live").order("recorded_at", { ascending: false }).limit(300),
     ]);
     for (const result of [company, vehicles, drivers, devices, alerts, maintenance, trips, positions]) if (result.error) throw result.error;
-    const latest = new Map<string, NonNullable<typeof positions.data>[number]>();
+    const { data: ownPermissions, error: ownPermissionError } = await supabase.from("module_permissions").select("module_key,can_view").eq("company_id",companyId).eq("user_id",user.id);\n    if (ownPermissionError) throw ownPermissionError;\n    const allModules = ["dashboard","vehicles","map","gps_devices","trips","drivers","alerts","maintenance","geofences","reports","team","invoices","appearance"];\n    const accessModules = role === "super_admin" || (role === "company_admin" && !(ownPermissions ?? []).length) ? allModules : (ownPermissions ?? []).filter(p => p.can_view).map(p => p.module_key);\n    const latest = new Map<string, NonNullable<typeof positions.data>[number]>();
     for (const position of positions.data ?? []) if (!latest.has(position.vehicle_id)) latest.set(position.vehicle_id, position);
     const rows = vehicles.data ?? [];
     return NextResponse.json({
