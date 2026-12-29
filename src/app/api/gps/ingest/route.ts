@@ -51,6 +51,20 @@ export async function POST(request: Request) {
   if (!vehicle) return NextResponse.json({ error: "This GPS device is not assigned to a vehicle." }, { status: 409 });
 
   const recordedAt = parsed.data.recorded_at ?? new Date().toISOString();
+  const [{ data: previous }, { data: geofences, error: geofenceError }] = await Promise.all([
+    admin.from("gps_positions")
+      .select("latitude,longitude,recorded_at")
+      .eq("vehicle_id", vehicle.id)
+      .eq("source", "live")
+      .order("recorded_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    admin.from("geofences")
+      .select("id,name,shape")
+      .eq("company_id", device.company_id),
+  ]);
+  if (geofenceError) return NextResponse.json({ error: "Unable to load geofences." }, { status: 500 });
+
   const { error: insertError } = await admin.from("gps_positions").insert({
     company_id: device.company_id,
     vehicle_id: vehicle.id,
@@ -63,10 +77,54 @@ export async function POST(request: Request) {
   });
   if (insertError) return NextResponse.json({ error: "Could not save GPS position." }, { status: 500 });
 
+  const distanceMeters = (lat1: number, lon1: number, lat2: number, lon2: number) => {
+    const rad = (value: number) => value * Math.PI / 180;
+    const dLat = rad(lat2 - lat1);
+    const dLon = rad(lon2 - lon1);
+    const a = Math.sin(dLat / 2) ** 2
+      + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLon / 2) ** 2;
+    return 6371000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  };
+
+  const transitions = (geofences ?? []).flatMap((geofence) => {
+    const shape = geofence.shape as {
+      type?: string;
+      center?: { latitude?: number; longitude?: number };
+      radius_m?: number;
+    } | null;
+    if (!previous || shape?.type !== "circle"
+      || typeof shape.center?.latitude !== "number"
+      || typeof shape.center?.longitude !== "number"
+      || typeof shape.radius_m !== "number") return [];
+    const wasInside = distanceMeters(
+      previous.latitude, previous.longitude,
+      shape.center.latitude, shape.center.longitude,
+    ) <= shape.radius_m;
+    const isInside = distanceMeters(
+      parsed.data.latitude, parsed.data.longitude,
+      shape.center.latitude, shape.center.longitude,
+    ) <= shape.radius_m;
+    if (wasInside === isInside) return [];
+    return [{
+      company_id: device.company_id,
+      vehicle_id: vehicle.id,
+      kind: isInside ? "geofence_enter" : "geofence_exit",
+      message: isInside
+        ? `Le véhicule est entré dans la zone « ${geofence.name} ».`
+        : `Le véhicule est sorti de la zone « ${geofence.name} ».`,
+    }];
+  });
+
+  if (transitions.length) {
+    const { error: alertError } = await admin.from("alerts").insert(transitions);
+    if (alertError) return NextResponse.json({ error: "Position saved, but geofence alert creation failed." }, { status: 500 });
+  }
+
   const status = parsed.data.speed_kmh > 3 ? "moving" : "stopped";
   const { error: updateError } = await admin.from("vehicles").update({ status }).eq("id", vehicle.id).eq("company_id", device.company_id);
   if (updateError) return NextResponse.json({ error: "Position saved, but vehicle status update failed." }, { status: 500 });
 
   await admin.from("gps_devices").update({ last_seen_at: new Date().toISOString() }).eq("id", device.id);
-  return NextResponse.json({ success: true, vehicle_id: vehicle.id, recorded_at: recordedAt }, { status: 201 });
+
+  return NextResponse.json({ success: true, vehicle_id: vehicle.id, recorded_at: recordedAt, geofence_events: transitions.length }, { status: 201 });
 }
