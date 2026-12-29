@@ -1,18 +1,22 @@
 import { NextResponse } from "next/server";
 import { getCurrentCompany } from "@/lib/supabase/company";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
     const { supabase, user, companyId } = await getCurrentCompany();
+    const requestUrl = new URL(request.url);
+    const historyVehicleId = requestUrl.searchParams.get("vehicle_id");
+    const historyMode = requestUrl.searchParams.get("history") === "1";
     if (!user) return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
     if (!companyId) return NextResponse.json({ error: "Entreprise introuvable." }, { status: 403 });
-    const { data, error } = await supabase
+    let query = supabase
       .from("gps_positions")
       .select("id,vehicle_id,latitude,longitude,speed_kmh,heading,recorded_at,fuel_level_pct,fuel_liters,odometer_km,engine_on,battery_voltage,coolant_temp_c,engine_rpm,vehicles(id,registration,make,model)")
       .eq("company_id", companyId)
       .eq("source", "live")
-      .order("recorded_at", { ascending: false })
-      .limit(500);
+      .order("recorded_at", { ascending: historyMode });
+    if (historyVehicleId) query = query.eq("vehicle_id", historyVehicleId);
+    const { data, error } = await query.limit(historyMode ? 5000 : 500);
     if (error) throw error;
     const latest = new Map<string, (typeof data)[number]>();
     for (const position of data ?? []) {
