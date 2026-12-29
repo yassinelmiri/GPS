@@ -26,3 +26,11 @@ drop policy if exists "users update own branding" on public.user_branding;
 create policy "users update own branding" on public.user_branding
   for all to authenticated using (user_id = auth.uid())
   with check (user_id = auth.uid());
+
+-- Preserve the current company-wide look as the owner's personal starting point.
+insert into public.user_branding(company_id,user_id,dashboard_title,dashboard_color)
+select cm.company_id,cm.user_id,c.dashboard_title,c.dashboard_color
+from public.company_members cm
+join public.companies c on c.id=cm.company_id
+where cm.role='super_admin'
+on conflict(company_id,user_id) do nothing;
