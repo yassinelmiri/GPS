@@ -23,6 +23,7 @@ export async function GET(){
     const {data,error}=await serviceClient().from("user_branding").select("dashboard_title,dashboard_color,logo_url").eq("company_id",companyId).eq("user_id",user.id).maybeSingle();
     if(error)throw error;
     if(data) return NextResponse.json({settings:data});
+    if(role === "company_admin") return NextResponse.json({settings:{dashboard_title:"TRAKSYLA",dashboard_color:"#dc2626",logo_url:null}});
     const {data:legacy,error:legacyError}=await supabase.from("companies").select("dashboard_title,dashboard_color").eq("id",companyId).single();
     if(legacyError)throw legacyError;
     return NextResponse.json({settings:{...legacy,logo_url:null}});
