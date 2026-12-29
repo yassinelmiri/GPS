@@ -49,7 +49,7 @@ export async function POST(request: Request) {
       company_id: companyId, invoice_number, ...parsed.data,
       customer_email: parsed.data.customer_email || null,
       due_at: parsed.data.due_at || null,
-    }).select("id,invoice_number,customer_name,customer_email,description,amount,currency,status,issued_at,due_at,template_key,seller_name,seller_address,seller_phone,seller_tax_id,seller_logo_url").single();
+    }).select("id,invoice_number,customer_name,customer_email,description,amount,currency,status,issued_at,due_at,template_key,seller_name,seller_address,seller_phone,seller_tax_id,seller_logo_url,seller_color").single();
     if (error) throw error;
     return NextResponse.json({ invoice: data }, { status: 201 });
   } catch (error) {
