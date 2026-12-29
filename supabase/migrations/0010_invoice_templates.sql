@@ -6,4 +6,5 @@ alter table public.invoices
   add column if not exists seller_address text,
   add column if not exists seller_phone text,
   add column if not exists seller_tax_id text,
-  add column if not exists seller_logo_url text;
+  add column if not exists seller_logo_url text,
+  add column if not exists seller_color text not null default '#2563eb';
