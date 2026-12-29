@@ -75,7 +75,7 @@ export async function POST(request: Request) {
   ]);
   if (geofenceError) return NextResponse.json({ error: "Unable to load geofences." }, { status: 500 });
 
-  const { error: insertError } = await admin.from("gps_positions").insert({
+  const basePosition = {
     company_id: device.company_id,
     workspace_owner_id: device.workspace_owner_id,
     vehicle_id: vehicle.id,
@@ -83,6 +83,11 @@ export async function POST(request: Request) {
     longitude: parsed.data.longitude,
     speed_kmh: parsed.data.speed_kmh,
     heading: parsed.data.heading ?? null,
+    recorded_at: recordedAt,
+    source: "live",
+  };
+  const { error: telemetryInsertError } = await admin.from("gps_positions").insert({
+    ...basePosition,
     fuel_level_pct: parsed.data.fuel_level_pct ?? null,
     fuel_liters: parsed.data.fuel_liters ?? null,
     odometer_km: parsed.data.odometer_km ?? null,
@@ -93,10 +98,35 @@ export async function POST(request: Request) {
     harsh_acceleration: parsed.data.harsh_acceleration ?? false,
     harsh_braking: parsed.data.harsh_braking ?? false,
     harsh_cornering: parsed.data.harsh_cornering ?? false,
-    recorded_at: recordedAt,
-    source: "live",
   });
-  if (insertError) return NextResponse.json({ error: "Could not save GPS position." }, { status: 500 });
+  let insertError = telemetryInsertError;
+  // Keep basic GPS tracking operational if the optional telematics migration
+  // has not been applied yet. Fuel/engine fields become available after migration 0011.
+  if (insertError && ["42703", "PGRST204"].includes(insertError.code ?? "")) {
+    const legacyInsert = await admin.from("gps_positions").insert(basePosition);
+    insertError = legacyInsert.error;
+  }
+  if (insertError) {
+    return NextResponse.json({
+      error: "Could not save GPS position.",
+      detail: insertError.message,
+      code: insertError.code,
+    }, { status: 500 });
+  }
+
+  // Update the device heartbeat immediately after persisting a position.
+  // Later geofence/trip automation errors must not make a connected tracker
+  // appear as if it has never sent a signal.
+  const { error: heartbeatError } = await admin.from("gps_devices")
+    .update({ last_seen_at: recordedAt })
+    .eq("id", device.id);
+  if (heartbeatError) {
+    return NextResponse.json({
+      error: "Position saved, but device heartbeat update failed.",
+      detail: heartbeatError.message,
+      code: heartbeatError.code,
+    }, { status: 500 });
+  }
 
   const distanceMeters = (lat1: number, lon1: number, lat2: number, lon2: number) => {
     const rad = (value: number) => value * Math.PI / 180;
@@ -173,8 +203,6 @@ export async function POST(request: Request) {
     const { error: drivingAlertError } = await admin.from("alerts").insert(drivingEvents.map(([kind, message]) => ({ company_id: device.company_id, workspace_owner_id: device.workspace_owner_id, vehicle_id: vehicle.id, kind, message })));
     if (drivingAlertError) return NextResponse.json({ error: "Position saved, but driving alert creation failed." }, { status: 500 });
   }
-
-  await admin.from("gps_devices").update({ last_seen_at: new Date().toISOString() }).eq("id", device.id);
 
   return NextResponse.json({ success: true, vehicle_id: vehicle.id, recorded_at: recordedAt, geofence_events: transitions.length, driving_events: drivingEvents.length }, { status: 201 });
 }
