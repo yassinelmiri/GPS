@@ -32,7 +32,7 @@ export async function GET() {
     ]);
     if (memberError) throw memberError;
     if (permissionError) throw permissionError;
-    return NextResponse.json({ members: members ?? [], permissions: permissions ?? [], modules: MODULES, actorRole: role });
+    const own = (permissions ?? []).filter(p => p.user_id === user.id && p.can_manage).map(p => p.module_key);\n    const manageableModules = role === "super_admin" || !(permissions ?? []).some(p => p.user_id === user.id) ? MODULES : own;\n    return NextResponse.json({ members: members ?? [], permissions: permissions ?? [], modules: MODULES, actorRole: role, manageableModules });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Erreur serveur." }, { status: 500 });
   }
@@ -84,7 +84,7 @@ export async function PATCH(request: Request) {
     if (!parsed.success) return NextResponse.json({ error: "Données de permissions invalides." }, { status: 400 });
     if (parsed.data.user_id === user.id) return NextResponse.json({ error: "Vous ne pouvez pas modifier vos propres droits ici." }, { status: 400 });
     const service = adminClient();
-    const { data: target, error: targetError } = await service.from("company_members").select("role").eq("company_id", companyId).eq("user_id", parsed.data.user_id).maybeSingle();
+    const { data: actorTeamPermission } = await service.from("module_permissions").select("module_key,can_manage").eq("company_id",companyId).eq("user_id",user.id);\n    if (actorRole === "company_admin" && actorTeamPermission?.length && !actorTeamPermission.some(p => p.module_key === "team" && p.can_manage)) return NextResponse.json({ error: "Gestion de equipe non autorisee." }, { status: 403 });\n    const { data: target, error: targetError } = await service.from("company_members").select("role").eq("company_id", companyId).eq("user_id", parsed.data.user_id).maybeSingle();
     if (targetError) throw targetError;
     if (!target) return NextResponse.json({ error: "Membre introuvable." }, { status: 404 });
     if (actorRole === "company_admin" && target.role === "company_admin") return NextResponse.json({ error: "Vous ne pouvez pas gérer les droits d'un autre administrateur." }, { status: 403 });
