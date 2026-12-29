@@ -2,9 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
 import {
-  Activity, Bell, CarFront, FileSpreadsheet, Gauge, MapPinned, Menu,
+  Activity, Bell, CarFront, FileSpreadsheet, Gauge, MapPinned, Menu, LogOut,
   RadioTower, Route, Settings2, ShieldCheck, Users, Wrench, X
 } from "lucide-react";
 
@@ -30,8 +31,10 @@ const items = [
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [summary, setSummary] = useState<Summary | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -61,6 +64,20 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       return item.key === "dashboard" || !allowed || allowed.includes(item.key);
     });
   }, [summary]);
+
+  async function handleSignOut() {
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.auth.signOut({ scope: "local" });
+      if (error) throw error;
+      router.replace("/login");
+      router.refresh();
+    } catch {
+      setSigningOut(false);
+    }
+  }
 
   const title = items.find((item) => item.href === pathname)?.label
     ?? items.find((item) => pathname.startsWith(item.href + "/"))?.label
@@ -104,7 +121,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <button onClick={() => setMobileOpen(true)} aria-label="Ouvrir le menu" className="rounded-xl border p-2.5 text-slate-200 lg:hidden"><Menu size={19}/></button>
             <div className="min-w-0"><p className="fleet-accent-text text-[10px] font-bold uppercase tracking-[.18em]">{dashboardTitle} / FLEET</p><h1 className="truncate text-lg font-extrabold text-white sm:text-xl">{pathname === "/dashboard" ? dashboardTitle : title}</h1></div>
           </div>
-          <Link href="/dashboard/appearance" className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-bold text-slate-300 hover:border-red-500/40 hover:text-white"><Settings2 size={15}/><span className="hidden sm:inline">Paramètres</span></Link>
+          <div className="flex items-center gap-2"><Link href="/dashboard/appearance" className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-bold text-slate-300 hover:border-red-500/40 hover:text-white"><Settings2 size={15}/><span className="hidden sm:inline">Paramètres</span></Link><button type="button" onClick={handleSignOut} disabled={signingOut} className="flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-bold text-red-300 hover:bg-red-500/20 disabled:opacity-50"><LogOut size={15}/><span className="hidden sm:inline">{signingOut ? "Déconnexion…" : "Déconnexion"}</span></button></div>
         </header>
         <div className="min-w-0">{children}</div>
       </div>
