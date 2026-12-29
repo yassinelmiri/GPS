@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentCompany } from "@/lib/supabase/company";
+import { hasModuleAccess } from "@/lib/permissions";
 
 const schema = z.object({
   customer_name: z.string().trim().min(2).max(120),
@@ -31,7 +32,7 @@ export async function POST(request: Request) {
   try {
     const { supabase, user, companyId, role } = await getCurrentCompany();
     if (!user) return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
-    if (!companyId || !["super_admin","company_admin"].includes(role ?? "")) return NextResponse.json({ error: "Création réservée aux administrateurs." }, { status: 403 });
+    if (!companyId || !(await hasModuleAccess(supabase,user.id,companyId,role,"invoices",true))) return NextResponse.json({ error: "Vous ne disposez pas du droit de gérer les factures." }, { status: 403 });
     const parsed = schema.safeParse(await request.json());
     if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Données invalides." }, { status: 400 });
     const stamp = new Date().toISOString().replace(/[-:TZ.]/g,"").slice(0,14);
@@ -53,7 +54,7 @@ export async function PATCH(request: Request) {
   try {
     const { supabase, user, companyId, role } = await getCurrentCompany();
     if (!user) return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
-    if (!companyId || !["super_admin","company_admin"].includes(role ?? "")) return NextResponse.json({ error: "Modification réservée aux administrateurs." }, { status: 403 });
+    if (!companyId || !(await hasModuleAccess(supabase,user.id,companyId,role,"invoices",true))) return NextResponse.json({ error: "Vous ne disposez pas du droit de gérer les factures." }, { status: 403 });
     const parsed = updateSchema.safeParse(await request.json());
     if (!parsed.success) return NextResponse.json({ error: "Données invalides." }, { status: 400 });
     const { data, error } = await supabase.from("invoices").update({ status: parsed.data.status }).eq("company_id", companyId).eq("id", parsed.data.id)
