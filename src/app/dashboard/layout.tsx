@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 
 type Branding = { dashboard_title?: string | null; dashboard_color?: string | null };
-type Summary = { branding?: Branding; accessModules?: string[] };
+type Summary = { branding?: Branding; accessModules?: string[]; actorRole?: string };
 
 const DEFAULT_COLOR = "#dc2626";
 const items = [
@@ -56,7 +56,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   const visibleItems = useMemo(() => {
     const allowed = summary?.accessModules;
-    return items.filter((item) => item.key === "dashboard" || !allowed || allowed.includes(item.key));
+    return items.filter((item) => {\n      if (item.key === "appearance" && summary?.actorRole !== "super_admin" && summary?.actorRole !== "company_admin") return false;\n      return item.key === "dashboard" || !allowed || allowed.includes(item.key);\n    });
   }, [summary]);
 
   const title = items.find((item) => item.href === pathname)?.label
