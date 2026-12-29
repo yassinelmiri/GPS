@@ -17,7 +17,7 @@ export async function GET() {
   try {
     const { supabase, user, companyId, role } = await getCurrentCompany();
     if (!user) return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
-    if (!companyId) return NextResponse.json({ error: "Aucune entreprise associée." }, { status: 403 });
+    if (!companyId || !(await hasModuleAccess(supabase,user.id,companyId,role,"invoices",false))) return NextResponse.json({ error: "Accès au module Factures non autorisé." }, { status: 403 });
     const { data, error } = await supabase.from("invoices")
       .select("id,invoice_number,customer_name,customer_email,description,amount,currency,status,issued_at,due_at,document_url")
       .eq("company_id", companyId).order("issued_at", { ascending: false });
