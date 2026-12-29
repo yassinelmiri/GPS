@@ -42,7 +42,7 @@ export async function GET(request: Request) {
     }
     if (error) throw error;
     if (historyMode) return NextResponse.json({ positions: data ?? [] });
-    const latest = new Map<string, (typeof data)[number]>();
+    const latest = new Map<string, NonNullable<typeof data>[number]>();
     for (const position of data ?? []) {
       if (!latest.has(position.vehicle_id)) latest.set(position.vehicle_id, position);
     }
