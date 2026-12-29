@@ -43,7 +43,13 @@ export async function GET() {
       : { data: [], error: null };
     if (profileError) throw profileError;
     const profileById = new Map((profiles ?? []).map(p => [p.id,p]));
-    const members = visibleMembers.map(m => ({ ...m, profiles: profileById.get(m.user_id) ?? null }));
+    const service = adminClient();
+    const authUsers = await Promise.all(memberIds.map(async id => {
+      const { data } = await service.auth.admin.getUserById(id);
+      return [id, data.user?.email ?? ""] as const;
+    }));
+    const emailById = new Map(authUsers);
+    const members = visibleMembers.map(m => ({ ...m, email: emailById.get(m.user_id) ?? "", profiles: profileById.get(m.user_id) ?? null }));
     const ownRows = visiblePermissions.filter(p => p.user_id === user.id);
     const own = ownRows.length ? ownRows.filter(p => p.can_manage).map(p => p.module_key) : MODULES.filter(key => key !== "appearance");
     // Administrators can configure their workspace, but cannot delegate this control to agents.
@@ -99,7 +105,26 @@ export async function POST(request: Request) {
   }
 }
 
-const updateSchema = z.object({ user_id: z.string().uuid(), permissions: z.array(permissionSchema).min(1).max(MODULES.length) });
+const updateSchema = z.object({
+  user_id: z.string().uuid(),
+  permissions: z.array(permissionSchema).min(1).max(MODULES.length).optional(),
+  full_name: z.string().trim().min(2).max(100).optional(),
+  email: z.string().trim().email().max(254).optional(),
+  password: z.string().min(8).max(72).optional(),
+}).refine(data => data.permissions !== undefined || data.full_name !== undefined || data.email !== undefined || data.password !== undefined, {
+  message: "Aucune modification fournie.",
+});
+
+async function getManageableTarget(service: ReturnType<typeof adminClient>, companyId: string, actorRole: string, actorId: string, targetId: string) {
+  const { data: target, error } = await service.from("company_members")
+    .select("role,manager_id").eq("company_id",companyId).eq("user_id",targetId).maybeSingle();
+  if (error) throw error;
+  if (!target) return { target: null, error: "Membre introuvable." };
+  if (actorRole === "super_admin" && target.role !== "company_admin") return { target: null, error: "Le propriétaire peut gérer uniquement les administrateurs." };
+  if (actorRole === "company_admin" && (target.role === "company_admin" || target.manager_id !== actorId)) return { target: null, error: "Vous pouvez gérer uniquement vos agents directs." };
+  return { target, error: null };
+}
+
 export async function PATCH(request: Request) {
   try {
     const { supabase, user, companyId, role: actorRole } = await getCurrentCompany();
@@ -107,24 +132,72 @@ export async function PATCH(request: Request) {
     if (!companyId || !["super_admin","company_admin"].includes(actorRole ?? "")) return NextResponse.json({ error: "Accès réservé aux administrateurs." }, { status: 403 });
     if (!(await hasModuleAccess(supabase,user.id,companyId,actorRole,"team",true))) return NextResponse.json({ error: "Gestion de equipe non autorisee." }, { status: 403 });
     const parsed = updateSchema.safeParse(await request.json());
-    if (!parsed.success) return NextResponse.json({ error: "Données de permissions invalides." }, { status: 400 });
-    if (parsed.data.user_id === user.id) return NextResponse.json({ error: "Vous ne pouvez pas modifier vos propres droits ici." }, { status: 400 });
+    if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Données invalides." }, { status: 400 });
+    if (parsed.data.user_id === user.id) return NextResponse.json({ error: "Vous ne pouvez pas modifier votre propre compte ici." }, { status: 400 });
     const service = adminClient();
-    const { data: actorTeamPermission } = await service.from("module_permissions").select("module_key,can_manage").eq("company_id",companyId).eq("user_id",user.id);
-    if (actorRole === "company_admin" && actorTeamPermission?.length && !actorTeamPermission.some(p => p.module_key === "team" && p.can_manage)) return NextResponse.json({ error: "Gestion de equipe non autorisee." }, { status: 403 });
-    const { data: target, error: targetError } = await service.from("company_members").select("role,manager_id").eq("company_id", companyId).eq("user_id", parsed.data.user_id).maybeSingle();
-    if (targetError) throw targetError;
-    if (!target) return NextResponse.json({ error: "Membre introuvable." }, { status: 404 });
-    if (actorRole === "super_admin" && target.role !== "company_admin") return NextResponse.json({ error: "Le propriétaire gère les droits des administrateurs. Chaque administrateur gère les droits de ses agents." }, { status: 403 });
-    if (actorRole === "company_admin" && (target.role === "company_admin" || target.manager_id !== user.id)) return NextResponse.json({ error: "Vous ne pouvez pas gérer les droits d'un autre administrateur." }, { status: 403 });
-    const { data: ownPermissions } = await service.from("module_permissions").select("module_key,can_manage").eq("company_id", companyId).eq("user_id", user.id);
-    const allowed = new Set((ownPermissions ?? []).filter(p => p.can_manage).map(p => p.module_key));
-    if (actorRole === "company_admin" && parsed.data.permissions.some(p => p.module_key === "appearance" || (ownPermissions?.length && !allowed.has(p.module_key)))) return NextResponse.json({ error: "Délégation supérieure à vos propres droits ou module réservé à l’administrateur." }, { status: 403 });
-    const rows = parsed.data.permissions.map(p => ({ company_id: companyId, user_id: parsed.data.user_id, module_key: p.module_key, can_view: p.can_view, can_manage: p.can_manage && p.can_view, granted_by: user.id, updated_at: new Date().toISOString() }));
-    const { error } = await service.from("module_permissions").upsert(rows, { onConflict: "company_id,user_id,module_key" });
-    if (error) throw error;
-    return NextResponse.json({ success: true });
+    const { target, error: targetMessage } = await getManageableTarget(service,companyId,actorRole,user.id,parsed.data.user_id);
+    if (!target) return NextResponse.json({ error: targetMessage }, { status: 403 });
+
+    if (parsed.data.permissions) {
+      const { data: ownPermissions } = await service.from("module_permissions").select("module_key,can_manage").eq("company_id",companyId).eq("user_id",user.id);
+      const allowed = new Set((ownPermissions ?? []).filter(p => p.can_manage).map(p => p.module_key));
+      if (actorRole === "company_admin" && parsed.data.permissions.some(p => p.module_key === "appearance" || (ownPermissions?.length && !allowed.has(p.module_key)))) {
+        return NextResponse.json({ error: "Délégation supérieure à vos propres droits ou module réservé à l’administrateur." }, { status: 403 });
+      }
+      const rows = parsed.data.permissions.map(p => ({
+        company_id: companyId, user_id: parsed.data.user_id, module_key: p.module_key,
+        can_view: p.can_view, can_manage: p.can_manage && p.can_view,
+        granted_by: user.id, updated_at: new Date().toISOString(),
+      }));
+      const { error } = await service.from("module_permissions").upsert(rows,{onConflict:"company_id,user_id,module_key"});
+      if (error) throw error;
+    }
+
+    const authUpdates: { email?: string; email_confirm?: boolean; password?: string; user_metadata?: Record<string,string> } = {};
+    if (parsed.data.email) {
+      authUpdates.email = parsed.data.email;
+      authUpdates.email_confirm = true;
+    }
+    if (parsed.data.password) authUpdates.password = parsed.data.password;
+    if (parsed.data.full_name || parsed.data.email) {
+      const { data: current } = await service.auth.admin.getUserById(parsed.data.user_id);
+      authUpdates.user_metadata = { ...(current.user?.user_metadata ?? {}), ...(parsed.data.full_name ? {full_name:parsed.data.full_name} : {}) };
+    }
+    if (Object.keys(authUpdates).length) {
+      const { error } = await service.auth.admin.updateUserById(parsed.data.user_id,authUpdates);
+      if (error) throw error;
+    }
+    if (parsed.data.full_name) {
+      const { error } = await service.from("profiles").upsert({id:parsed.data.user_id,full_name:parsed.data.full_name});
+      if (error) throw error;
+    }
+    return NextResponse.json({ success: true, message: "Informations et autorisations mises à jour." });
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : "Impossible de modifier les droits." }, { status: 500 });
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Impossible de modifier le membre." }, { status: 500 });
+  }
+}
+
+export async function DELETE(request: Request) {
+  try {
+    const { supabase, user, companyId, role: actorRole } = await getCurrentCompany();
+    if (!user) return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
+    if (!companyId || !["super_admin","company_admin"].includes(actorRole ?? "")) return NextResponse.json({ error: "Accès réservé aux administrateurs." }, { status: 403 });
+    if (!(await hasModuleAccess(supabase,user.id,companyId,actorRole,"team",true))) return NextResponse.json({ error: "Gestion de equipe non autorisee." }, { status: 403 });
+    const body = await request.json();
+    const targetId = z.string().uuid().safeParse(body?.user_id);
+    if (!targetId.success || targetId.data === user.id) return NextResponse.json({ error: "Compte cible invalide." }, { status: 400 });
+    const service = adminClient();
+    const { target, error: targetMessage } = await getManageableTarget(service,companyId,actorRole,user.id,targetId.data);
+    if (!target) return NextResponse.json({ error: targetMessage }, { status: 403 });
+    if (target.role === "company_admin") {
+      const { data: agents, error } = await service.from("company_members").select("user_id").eq("company_id",companyId).eq("manager_id",targetId.data).limit(1);
+      if (error) throw error;
+      if (agents?.length) return NextResponse.json({ error: "Cet administrateur possède encore des agents. Supprimez ou réaffectez ses agents avant de supprimer son compte." }, { status: 409 });
+    }
+    const { error } = await service.auth.admin.deleteUser(targetId.data);
+    if (error) throw error;
+    return NextResponse.json({ success: true, message: "Compte supprimé définitivement." });
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Impossible de supprimer le compte." }, { status: 500 });
   }
 }
