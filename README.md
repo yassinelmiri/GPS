@@ -49,3 +49,6 @@ L'appareil ou sa passerelle envoie une requête HTTPS avec `Authorization: Beare
 Le serveur vérifie le hash du token associé à l'IMEI, retrouve le véhicule affecté, enregistre une position `live`, actualise le statut et l'heure du dernier signal. Le token brut n'est affiché qu'une seule fois lors de la création de l'appareil.
 
 **Limite importante :** ce endpoint est une API d'ingestion JSON HTTPS, pas un serveur TCP/UDP de protocoles GPS. Les traceurs GT06, Teltonika, Queclink et autres nécessitent un adaptateur/proxy fournisseur qui décode leurs trames et les transmet à ce endpoint. La carte Live et le flux temps réel côté navigateur restent à finaliser.
+
+- `/dashboard/map` : carte Leaflet actualisée toutes les 15 secondes avec les dernières positions `live` de chaque véhicule.
+- `GET /api/gps/positions` : renvoie la dernière position connue par véhicule pour l'entreprise connectée.
