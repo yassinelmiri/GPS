@@ -14,9 +14,12 @@ export async function GET() {
     const { supabase, user, companyId } = await getCurrentCompany();
     if (!user) return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
     if (!companyId) return NextResponse.json({ error: "Entreprise introuvable." }, { status: 403 });
-    const { data, error } = await supabase.from("gps_devices").select("id,imei,provider,protocol,last_seen_at,vehicles(id,registration)").eq("company_id", companyId).order("created_at", { ascending: false });
+    const { data, error } = await supabase.from("gps_devices").select("id,imei,provider,protocol,last_seen_at").eq("company_id", companyId).order("created_at", { ascending: false });
     if (error) throw error;
-    return NextResponse.json({ devices: data ?? [] });
+    const { data: assignedVehicles, error: vehicleError } = await supabase.from("vehicles").select("id,registration,gps_device_id").eq("company_id", companyId).not("gps_device_id", "is", null);
+    if (vehicleError) throw vehicleError;
+    const devices = (data ?? []).map((device) => ({ ...device, vehicle: (assignedVehicles ?? []).find((vehicle) => vehicle.gps_device_id === device.id) ?? null }));
+    return NextResponse.json({ devices });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Erreur serveur." }, { status: 500 });
   }
