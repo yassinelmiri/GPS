@@ -11,6 +11,12 @@ const schema = z.object({
   currency: z.enum(["EUR","MAD","USD"]).default("EUR"),
   due_at: z.string().datetime().optional().nullable(),
   status: z.enum(["draft","issued","paid","overdue","cancelled"]).default("issued"),
+  template_key: z.enum(["gps","rental","service"]).default("gps"),
+  seller_name: z.string().trim().max(120).nullable().optional(),
+  seller_address: z.string().trim().max(500).nullable().optional(),
+  seller_phone: z.string().trim().max(80).nullable().optional(),
+  seller_tax_id: z.string().trim().max(120).nullable().optional(),
+  seller_logo_url: z.string().trim().max(2048).nullable().optional(),
 });
 
 export async function GET() {
@@ -19,7 +25,7 @@ export async function GET() {
     if (!user) return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
     if (!companyId || !(await hasModuleAccess(supabase,user.id,companyId,role,"invoices",false))) return NextResponse.json({ error: "Accès au module Factures non autorisé." }, { status: 403 });
     const { data, error } = await supabase.from("invoices")
-      .select("id,invoice_number,customer_name,customer_email,description,amount,currency,status,issued_at,due_at,document_url")
+      .select("id,invoice_number,customer_name,customer_email,description,amount,currency,status,issued_at,due_at,document_url,template_key,seller_name,seller_address,seller_phone,seller_tax_id,seller_logo_url")
       .eq("company_id", companyId).order("issued_at", { ascending: false });
     if (error) throw error;
     const canManage = await hasModuleAccess(supabase,user.id,companyId,role,"invoices",true);
@@ -42,7 +48,7 @@ export async function POST(request: Request) {
       company_id: companyId, invoice_number, ...parsed.data,
       customer_email: parsed.data.customer_email || null,
       due_at: parsed.data.due_at || null,
-    }).select("id,invoice_number,customer_name,customer_email,description,amount,currency,status,issued_at,due_at").single();
+    }).select("id,invoice_number,customer_name,customer_email,description,amount,currency,status,issued_at,due_at,template_key,seller_name,seller_address,seller_phone,seller_tax_id,seller_logo_url").single();
     if (error) throw error;
     return NextResponse.json({ invoice: data }, { status: 201 });
   } catch (error) {
