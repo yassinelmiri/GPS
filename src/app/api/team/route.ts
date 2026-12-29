@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { getCurrentCompany } from "@/lib/supabase/company";
+import { hasModuleAccess } from "@/lib/permissions";
 
 const MODULES = ["dashboard","vehicles","map","gps_devices","trips","drivers","alerts","maintenance","geofences","reports","team","invoices","appearance"] as const;
 const permissionSchema = z.object({ module_key: z.enum(MODULES), can_view: z.boolean(), can_manage: z.boolean() });
@@ -24,13 +25,14 @@ export async function GET() {
     const { supabase, user, companyId, role } = await getCurrentCompany();
     if (!user) return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
     if (!companyId || !["super_admin","company_admin"].includes(role ?? "")) return NextResponse.json({ error: "Accès réservé aux administrateurs." }, { status: 403 });
+    if (!(await hasModuleAccess(supabase,user.id,companyId,role,"team",false))) return NextResponse.json({ error: "Module Equipe non autorise." }, { status: 403 });
     const [{ data: members, error: memberError }, { data: permissions, error: permissionError }] = await Promise.all([
       supabase.from("company_members").select("user_id,role,created_at,profiles(full_name,phone)").eq("company_id", companyId).order("created_at", { ascending: true }),
       supabase.from("module_permissions").select("user_id,module_key,can_view,can_manage").eq("company_id", companyId),
     ]);
     if (memberError) throw memberError;
     if (permissionError) throw permissionError;
-    return NextResponse.json({ members: members ?? [], permissions: permissions ?? [], modules: MODULES });
+    return NextResponse.json({ members: members ?? [], permissions: permissions ?? [], modules: MODULES, actorRole: role });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Erreur serveur." }, { status: 500 });
   }
@@ -44,6 +46,9 @@ export async function POST(request: Request) {
     const parsed = createSchema.safeParse(await request.json());
     if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Données invalides." }, { status: 400 });
     const input = parsed.data;
+    const actorAccess = adminClient();
+    const { data: actorPermissions } = await actorAccess.from("module_permissions").select("module_key,can_manage").eq("company_id",companyId).eq("user_id",user.id);
+    if (actorRole === "company_admin" && actorPermissions?.length && !actorPermissions.some(p => p.module_key === "team" && p.can_manage)) return NextResponse.json({ error: "Gestion de equipe non autorisee." }, { status: 403 });
     if (actorRole === "company_admin" && input.role === "company_admin") return NextResponse.json({ error: "Un administrateur ne peut pas créer un autre administrateur." }, { status: 403 });
     const service = adminClient();
     const { data: invited, error: inviteError } = await service.auth.admin.inviteUserByEmail(input.email, {
@@ -60,14 +65,6 @@ export async function POST(request: Request) {
     );
     if (membershipError) throw membershipError;
     const requested = input.permissions.length ? input.permissions : MODULES.map(module_key => ({ module_key, can_view: true, can_manage: false }));
-    if (actorRole === "company_admin") {
-      const { data: ownPermissions } = await service.from("module_permissions").select("module_key,can_view,can_manage").eq("company_id", companyId).eq("user_id", user.id);
-      const allowed = new Set((ownPermissions ?? []).filter(p => p.can_manage).map(p => p.module_key));
-      if (ownPermissions?.length && requested.some(p => !allowed.has(p.module_key))) {
-        await service.from("company_members").delete().eq("company_id", companyId).eq("user_id", invitedUser.id);
-        return NextResponse.json({ error: "Vous ne pouvez déléguer que les modules que vous êtes autorisé à gérer." }, { status: 403 });
-      }
-    }
     const rows = requested.map(p => ({ company_id: companyId, user_id: invitedUser.id, module_key: p.module_key, can_view: p.can_view, can_manage: p.can_manage && (actorRole === "super_admin" || p.can_view), granted_by: user.id }));
     const { error: permissionError } = await service.from("module_permissions").upsert(rows, { onConflict: "company_id,user_id,module_key" });
     if (permissionError) throw permissionError;
