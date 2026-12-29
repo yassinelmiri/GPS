@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { MapContainer, TileLayer, CircleMarker, Popup, useMap } from "react-leaflet";
 import type { LatLngExpression } from "leaflet";
 import "leaflet/dist/leaflet.css";
@@ -17,10 +18,12 @@ export type LivePosition = {
 
 function FitPositions({ positions }: { positions: LivePosition[] }) {
   const map = useMap();
-  if (positions.length > 0) {
-    const bounds = positions.map((p) => [p.latitude, p.longitude] as [number, number]);
-    map.fitBounds(bounds, { padding: [36, 36], maxZoom: 14 });
-  }
+  useEffect(() => {
+    if (positions.length > 0) {
+      const bounds = positions.map((p) => [p.latitude, p.longitude] as [number, number]);
+      map.fitBounds(bounds, { padding: [36, 36], maxZoom: 14 });
+    }
+  }, [map, positions]);
   return null;
 }
 
