@@ -32,7 +32,9 @@ export async function GET() {
     ]);
     if (memberError) throw memberError;
     if (permissionError) throw permissionError;
-    const visibleMembers = role === "company_admin" ? (memberRows ?? []).filter(m => m.user_id === user.id || m.manager_id === user.id) : (memberRows ?? []);\n    const memberIds = visibleMembers.map(m => m.user_id);\n    const visiblePermissions = (permissions ?? []).filter(p => memberIds.includes(p.user_id));
+    const visibleMembers = role === "company_admin" ? (memberRows ?? []).filter(m => m.user_id === user.id || m.manager_id === user.id) : (memberRows ?? []);
+    const memberIds = visibleMembers.map(m => m.user_id);
+    const visiblePermissions = (permissions ?? []).filter(p => memberIds.includes(p.user_id));
     const { data: profiles, error: profileError } = memberIds.length
       ? await supabase.from("profiles").select("id,full_name,phone").in("id", memberIds)
       : { data: [], error: null };
