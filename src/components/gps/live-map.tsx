@@ -14,6 +14,13 @@ export type LivePosition = {
   heading: number | null;
   recorded_at: string;
   total_distance_km?: number;
+  fuel_level_pct?: number | null;
+  fuel_liters?: number | null;
+  odometer_km?: number | null;
+  engine_on?: boolean | null;
+  battery_voltage?: number | null;
+  coolant_temp_c?: number | null;
+  engine_rpm?: number | null;
   vehicles: { registration: string; make: string | null; model: string | null } | null;
 };
 export type LiveGeofence = {
