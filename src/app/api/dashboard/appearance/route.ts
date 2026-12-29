@@ -18,7 +18,7 @@ export async function GET(){
   try{
     const {supabase,user,companyId,role}=await getCurrentCompany();
     if(!user)return NextResponse.json({error:"Authentification requise."},{status:401});
-    if(!companyId||!(await hasModuleAccess(supabase,user.id,companyId,role,"appearance",false)))return NextResponse.json({error:"Accès au module Personnalisation non autorisé."},{status:403});
+    if(!companyId||!["super_admin","company_admin"].includes(role ?? "")||!(await hasModuleAccess(supabase,user.id,companyId,role,"appearance",false)))return NextResponse.json({error:"La personnalisation est réservée au propriétaire et aux administrateurs autorisés."},{status:403});
     const {data,error}=await supabase.from("companies").select("dashboard_title,dashboard_color").eq("id",companyId).single();
     if(error)throw error;
     return NextResponse.json({settings:data});
