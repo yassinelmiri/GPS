@@ -32,7 +32,8 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#090d16] text-white lg:grid lg:grid-cols-[1.08fr_.92fr]">
+    <main className="relative min-h-screen overflow-hidden bg-[#090d16] text-white lg:grid lg:grid-cols-[1.08fr_.92fr]">
+      <div className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-25 lg:hidden" style={{backgroundImage:"url(https://d1.awsstatic.com/onedam/marketing-channels/website/aws/en_US/solution-case-studies/approved/images/in-case-study_novus-hi-tech_overview.6b7a591215be2dc6f0bdbc08ba0cba808dacfd91.png)"}} />
       <section className="relative hidden min-h-screen overflow-hidden lg:block">
         <div className="absolute inset-0 bg-cover bg-center" style={{backgroundImage:"url(https://d1.awsstatic.com/onedam/marketing-channels/website/aws/en_US/solution-case-studies/approved/images/in-case-study_novus-hi-tech_overview.6b7a591215be2dc6f0bdbc08ba0cba808dacfd91.png)"}} />
         <div className="absolute inset-0 bg-gradient-to-r from-[#080d18]/95 via-[#080d18]/65 to-[#080d18]/35" />
@@ -48,7 +49,7 @@ export default function LoginPage() {
           <p className="text-xs tracking-wide text-slate-400">© {new Date().getFullYear()} TRAKSYLA · Fleet Management</p>
         </div>
       </section>
-      <section className="flex min-h-screen items-center justify-center px-5 py-12 sm:px-8">
+      <section className="relative z-10 flex min-h-screen items-center justify-center px-5 py-12 sm:px-8">
         <div className="w-full max-w-md">
           <Link href="/" className="mb-12 inline-flex items-center gap-2 text-sm font-semibold text-slate-400 transition hover:text-white"><ArrowLeft size={16}/> Retour au site</Link>
           <div className="mb-9 lg:hidden"><div className="flex items-center gap-3 text-xl font-black"><span className="grid h-11 w-11 place-items-center rounded-2xl bg-red-600"><MapPinned size={22}/></span>TRAKSYLA</div></div>
