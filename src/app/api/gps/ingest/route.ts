@@ -29,7 +29,7 @@ export async function POST(request: Request) {
   const tokenHash = createHash("sha256").update(token).digest("hex");
   const { data: device, error: deviceError } = await admin
     .from("gps_devices")
-    .select("id,company_id,ingestion_token_hash")
+    .select("id,company_id,workspace_owner_id,ingestion_token_hash")
     .eq("imei", parsed.data.imei)
     .maybeSingle();
   if (deviceError) return NextResponse.json({ error: "Unable to validate GPS device." }, { status: 500 });
@@ -67,6 +67,7 @@ export async function POST(request: Request) {
 
   const { error: insertError } = await admin.from("gps_positions").insert({
     company_id: device.company_id,
+    workspace_owner_id: device.workspace_owner_id,
     vehicle_id: vehicle.id,
     latitude: parsed.data.latitude,
     longitude: parsed.data.longitude,
@@ -107,6 +108,7 @@ export async function POST(request: Request) {
     if (wasInside === isInside) return [];
     return [{
       company_id: device.company_id,
+      workspace_owner_id: device.workspace_owner_id,
       vehicle_id: vehicle.id,
       kind: isInside ? "geofence_enter" : "geofence_exit",
       message: isInside
