@@ -4,6 +4,7 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, CarFront, LoaderCircle, Plus, RefreshCw, Search, Trash2, Pencil, X } from "lucide-react";
 import Modal from "@/components/ui/modal";
+import ConfirmDialog from "@/components/ui/confirm-dialog";
 
 type Vehicle = { id: string; registration: string; make: string | null; model: string | null; category: string | null; status: "moving" | "stopped" | "offline"; workspace_owner_name?: string | null };
 const empty = { registration: "", make: "", model: "", category: "", status: "offline" as Vehicle["status"] };
@@ -14,6 +15,8 @@ export default function VehiclesPage() {
   const [form, setForm] = useState(empty);
   const [editing, setEditing] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -51,13 +54,16 @@ export default function VehiclesPage() {
     setModalOpen(true);
   }
 
-  async function remove(id: string) {
-    if (!window.confirm("Supprimer ce véhicule ? Cette action est définitive.")) return;
-    setError(""); setNotice("");
-    const response = await fetch(`/api/vehicles/${id}`, { method: "DELETE" });
-    const data = await response.json();
-    if (!response.ok) setError(data.error || "Suppression impossible.");
-    else { setNotice("Véhicule supprimé."); await load(); }
+  async function remove() {
+    if (!deleteId) return;
+    setDeleting(true); setError(""); setNotice("");
+    try {
+      const response = await fetch(`/api/vehicles/${deleteId}`, { method: "DELETE" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Suppression impossible.");
+      setDeleteId(null); setNotice("Véhicule supprimé."); await load();
+    } catch (e) { setError(e instanceof Error ? e.message : "Erreur de suppression."); }
+    finally { setDeleting(false); }
   }
 
   const filtered = vehicles.filter(v => [v.registration, v.make, v.model, v.category].join(" ").toLowerCase().includes(search.toLowerCase()));
@@ -79,7 +85,7 @@ export default function VehiclesPage() {
         <div className="flex items-end gap-2"><button disabled={busy} className="flex-1 inline-flex justify-center items-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold p-3 disabled:opacity-50">{busy?<LoaderCircle className="animate-spin" size={17}/>:<Plus size={17}/>} {editing?"Enregistrer":"Ajouter"}</button>{editing&&<button type="button" onClick={()=>{setEditing(null);setForm(empty);}} className="p-3 rounded-xl border border-slate-200"><X size={18}/></button>}</div>
       </form></Modal>
     <section className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden"><div className="p-5 border-b border-slate-100 flex flex-wrap justify-between items-center gap-3"><div><h2 className="font-bold text-lg">Parc automobile</h2><p className="text-xs text-slate-500 mt-1">Données enregistrées dans Supabase</p></div><div className="flex gap-2"><div className="relative"><Search size={16} className="absolute left-3 top-3 text-slate-400"/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Rechercher…" className="pl-9 pr-3 py-2.5 border border-slate-200 rounded-xl text-sm w-48"/></div><button onClick={()=>void load()} className="p-2.5 rounded-xl border border-slate-200 text-slate-600" aria-label="Actualiser"><RefreshCw size={17}/></button></div></div>
-      {loading ? <div className="p-12 text-center text-slate-500"><LoaderCircle className="animate-spin inline mr-2"/>Chargement…</div> : filtered.length===0 ? <div className="p-12 text-center text-slate-500">Aucun véhicule trouvé. Ajoutez votre premier véhicule.</div> : <div className="overflow-x-auto"><table className="w-full text-sm text-left"><thead className="bg-slate-50 text-slate-500 text-xs"><tr><th className="p-4">Véhicule</th>{showWorkspaceOwner && <th className="p-4">Administrateur responsable</th>}<th className="p-4">Immatriculation</th><th className="p-4">Catégorie</th><th className="p-4">Statut</th><th className="p-4 text-right">Actions</th></tr></thead><tbody>{filtered.map(v=><tr key={v.id} className="border-t border-slate-100"><td className="p-4 font-semibold">{[v.make,v.model].filter(Boolean).join(" ") || "Véhicule"} </td>{showWorkspaceOwner && <td className="p-4"><span className={"inline-flex rounded-full px-2.5 py-1 text-xs font-semibold " + (v.workspace_owner_name === "PROPRIÉTAIRE" ? "bg-violet-50 text-violet-700" : "bg-blue-50 text-blue-700")}>{v.workspace_owner_name || "Non attribué"}</span></td>}<td className="p-4 font-mono">{v.registration}</td><td className="p-4 text-slate-500">{v.category || "—"}</td><td className="p-4"><span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${statusClass[v.status]}`}>{statusLabel[v.status]}</span></td><td className="p-4"><div className="flex justify-end gap-2"><button onClick={()=>edit(v)} className="p-2 rounded-lg hover:bg-blue-50 text-blue-600" aria-label="Modifier"><Pencil size={16}/></button><button onClick={()=>void remove(v.id)} className="p-2 rounded-lg hover:bg-red-50 text-red-600" aria-label="Supprimer"><Trash2 size={16}/></button></div></td></tr>)}</tbody></table></div>}
+      {loading ? <div className="p-12 text-center text-slate-500"><LoaderCircle className="animate-spin inline mr-2"/>Chargement…</div> : filtered.length===0 ? <div className="p-12 text-center text-slate-500">Aucun véhicule trouvé. Ajoutez votre premier véhicule.</div> : <div className="overflow-x-auto"><table className="w-full text-sm text-left"><thead className="bg-slate-50 text-slate-500 text-xs"><tr><th className="p-4">Véhicule</th>{showWorkspaceOwner && <th className="p-4">Administrateur responsable</th>}<th className="p-4">Immatriculation</th><th className="p-4">Catégorie</th><th className="p-4">Statut</th><th className="p-4 text-right">Actions</th></tr></thead><tbody>{filtered.map(v=><tr key={v.id} className="border-t border-slate-100"><td className="p-4 font-semibold">{[v.make,v.model].filter(Boolean).join(" ") || "Véhicule"} </td>{showWorkspaceOwner && <td className="p-4"><span className={"inline-flex rounded-full px-2.5 py-1 text-xs font-semibold " + (v.workspace_owner_name === "PROPRIÉTAIRE" ? "bg-violet-50 text-violet-700" : "bg-blue-50 text-blue-700")}>{v.workspace_owner_name || "Non attribué"}</span></td>}<td className="p-4 font-mono">{v.registration}</td><td className="p-4 text-slate-500">{v.category || "—"}</td><td className="p-4"><span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${statusClass[v.status]}`}>{statusLabel[v.status]}</span></td><td className="p-4"><div className="flex justify-end gap-2"><button onClick={()=>edit(v)} className="p-2 rounded-lg hover:bg-blue-50 text-blue-600" aria-label="Modifier"><Pencil size={16}/></button><button onClick={()=>setDeleteId(v.id)} className="p-2 rounded-lg hover:bg-red-50 text-red-600" aria-label="Supprimer"><Trash2 size={16}/></button></div></td></tr>)}</tbody></table></div>}
     </section>
-  </div></main>;
+  </div><ConfirmDialog open={Boolean(deleteId)} title="Supprimer ce véhicule ?" description="Le véhicule sera définitivement supprimé de votre parc. Cette action ne peut pas être annulée." busy={deleting} onCancel={()=>setDeleteId(null)} onConfirm={()=>void remove()}/></main>;
 }
