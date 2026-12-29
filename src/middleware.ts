@@ -62,6 +62,44 @@ export async function middleware(request: NextRequest) {
       return NextResponse.redirect(target);
     }
 
+    if (isDashboard && user) {
+      const moduleRoutes: Record<string,string> = {
+        "/dashboard":"dashboard",
+        "/dashboard/vehicles":"vehicles",
+        "/dashboard/map":"map",
+        "/dashboard/gps-devices":"gps_devices",
+        "/dashboard/trips":"trips",
+        "/dashboard/drivers":"drivers",
+        "/dashboard/alerts":"alerts",
+        "/dashboard/maintenance":"maintenance",
+        "/dashboard/geofences":"geofences",
+        "/dashboard/reports":"reports",
+        "/dashboard/team":"team",
+        "/dashboard/invoices":"invoices",
+        "/dashboard/appearance":"appearance",
+      };
+      const path = request.nextUrl.pathname;
+      const moduleKey = Object.entries(moduleRoutes).find(([route]) => path === route || (route !== "/dashboard" && path.startsWith(route + "/")))?.[1];
+      if (moduleKey) {
+        const { data: membership } = await supabase.from("company_members")
+          .select("company_id,role").eq("user_id",user.id).order("created_at",{ascending:true}).limit(1).maybeSingle();
+        if (membership && membership.role !== "super_admin") {
+          const { data: permissions } = await supabase.from("module_permissions")
+            .select("module_key,can_view").eq("company_id",membership.company_id).eq("user_id",user.id);
+          const hasExplicitPermissions = (permissions ?? []).length > 0;
+          const allowed = membership.role === "company_admin" && !hasExplicitPermissions
+            ? true
+            : Boolean((permissions ?? []).some(p => p.module_key === moduleKey && p.can_view));
+          if (!allowed) {
+            const target = request.nextUrl.clone();
+            target.pathname = "/dashboard";
+            target.searchParams.set("access","denied");
+            return NextResponse.redirect(target);
+          }
+        }
+      }
+    }
+
     if (request.nextUrl.pathname === "/login" && user) {
       const target = request.nextUrl.clone();
       target.pathname = "/dashboard";

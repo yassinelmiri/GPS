@@ -26,20 +26,12 @@ export default function ReportsPage() {
     setLoading(true);
     setError("");
     try {
-      const [tripResponse, vehicleResponse, alertResponse] = await Promise.all([
-        fetch("/api/trips", { cache: "no-store" }),
-        fetch("/api/vehicles", { cache: "no-store" }),
-        fetch("/api/alerts", { cache: "no-store" }),
-      ]);
-      const [tripData, vehicleData, alertData] = await Promise.all([
-        tripResponse.json(), vehicleResponse.json(), alertResponse.json(),
-      ]);
-      if (!tripResponse.ok) throw new Error(tripData.error || "Impossible de charger les trajets.");
-      if (!vehicleResponse.ok) throw new Error(vehicleData.error || "Impossible de charger les véhicules.");
-      if (!alertResponse.ok) throw new Error(alertData.error || "Impossible de charger les alertes.");
-      setTrips(tripData.trips ?? []);
-      setVehicles(vehicleData.vehicles ?? []);
-      setAlerts(alertData.alerts ?? []);
+      const response = await fetch("/api/reports", { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Impossible de charger les rapports.");
+      setTrips(result.trips ?? []);
+      setVehicles(result.vehicles ?? []);
+      setAlerts(result.alerts ?? []);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Erreur de chargement des rapports.");
     } finally {

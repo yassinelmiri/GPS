@@ -3,11 +3,12 @@ import { getCurrentCompany } from "@/lib/supabase/company";
 
 export async function GET() {
   try {
-    const { supabase, user, companyId } = await getCurrentCompany();
+    const { supabase, user, companyId, role } = await getCurrentCompany();
     if (!user) return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
     if (!companyId) return NextResponse.json({ error: "Aucune entreprise associée." }, { status: 403 });
     const today = new Date(); today.setHours(0,0,0,0);
-    const [vehicles, drivers, devices, alerts, maintenance, trips, positions] = await Promise.all([
+    const [company, vehicles, drivers, devices, alerts, maintenance, trips, positions] = await Promise.all([
+      supabase.from("companies").select("dashboard_title,dashboard_color").eq("id", companyId).single(),
       supabase.from("vehicles").select("id,registration,make,model,status,created_at", { count: "exact" }).eq("company_id", companyId).order("created_at", { ascending: false }).limit(8),
       supabase.from("drivers").select("id", { count: "exact", head: true }).eq("company_id", companyId),
       supabase.from("gps_devices").select("id", { count: "exact", head: true }).eq("company_id", companyId),
@@ -16,11 +17,17 @@ export async function GET() {
       supabase.from("trips").select("id", { count: "exact", head: true }).eq("company_id", companyId).gte("started_at", today.toISOString()),
       supabase.from("gps_positions").select("id,vehicle_id,latitude,longitude,speed_kmh,recorded_at,vehicles(registration)").eq("company_id", companyId).eq("source", "live").order("recorded_at", { ascending: false }).limit(300),
     ]);
-    for (const result of [vehicles, drivers, devices, alerts, maintenance, trips, positions]) if (result.error) throw result.error;
+    for (const result of [company, vehicles, drivers, devices, alerts, maintenance, trips, positions]) if (result.error) throw result.error;
+    const { data: ownPermissions, error: ownPermissionError } = await supabase.from("module_permissions").select("module_key,can_view").eq("company_id",companyId).eq("user_id",user.id);
+    if (ownPermissionError) throw ownPermissionError;
+    const allModules = ["dashboard","vehicles","map","gps_devices","trips","drivers","alerts","maintenance","geofences","reports","team","invoices","appearance"];
+    const accessModules = role === "super_admin" || (role === "company_admin" && !(ownPermissions ?? []).length) ? allModules : (ownPermissions ?? []).filter(p => p.can_view).map(p => p.module_key);
     const latest = new Map<string, NonNullable<typeof positions.data>[number]>();
     for (const position of positions.data ?? []) if (!latest.has(position.vehicle_id)) latest.set(position.vehicle_id, position);
     const rows = vehicles.data ?? [];
     return NextResponse.json({
+      branding: company.data,
+      accessModules,
       metrics: { vehicles: vehicles.count ?? rows.length, drivers: drivers.count ?? 0, devices: devices.count ?? 0,
         unreadAlerts: alerts.count ?? 0, pendingMaintenance: maintenance.count ?? 0, tripsToday: trips.count ?? 0,
         moving: rows.filter(v => v.status === "moving").length, stopped: rows.filter(v => v.status === "stopped").length,
