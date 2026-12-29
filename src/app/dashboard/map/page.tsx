@@ -61,7 +61,7 @@ export default function LiveTrackingPage() {
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-5 py-3"><p className="text-xs text-slate-500">Cliquez sur un autre marqueur pour afficher ses informations.</p><button type="button" disabled={replayLoading} onClick={()=>void loadReplay()} className="rounded-lg bg-blue-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">{replayLoading?'Chargement…':historyPositions.length?'Actualiser Replay':'Replay GPS'}</button></div>
       {historyPositions.length>0&&<p className="border-t border-slate-100 px-5 py-2 text-xs font-semibold text-amber-700">Replay chargé : {historyPositions.length} positions sur la carte.</p>}
-      <p className="hidden">Cliquez sur un autre marqueur pour afficher ses informations. Le kilométrage affiché utilise le compteur transmis par le tracker lorsqu’il est disponible, sinon la distance cumulée des trajets enregistrés.</p>
+      <p className="border-t border-slate-100 px-5 py-2 text-xs text-slate-500">Le kilométrage utilise le compteur du tracker lorsqu’il est disponible, sinon la distance cumulée des trajets enregistrés.</p>
     </section>}
     <div className="flex flex-wrap gap-2 mt-4"><Link href="/dashboard/geofences" className="rounded-xl bg-violet-600 text-white text-sm font-bold px-4 py-2.5">Gérer les zones GPS</Link><Link href="/dashboard/gps-devices" className="rounded-xl border border-slate-200 bg-white text-sm font-bold px-4 py-2.5">Appareils GPS</Link></div>
   </div></main>;
