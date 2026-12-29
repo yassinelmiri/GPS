@@ -26,7 +26,7 @@ export async function GET() {
     for (const position of positions.data ?? []) if (!latest.has(position.vehicle_id)) latest.set(position.vehicle_id, position);
     const rows = vehicles.data ?? [];
     return NextResponse.json({
-      branding: company.data,
+      branding: company.data,\n      actorRole: role,
       accessModules,
       metrics: { vehicles: vehicles.count ?? rows.length, drivers: drivers.count ?? 0, devices: devices.count ?? 0,
         unreadAlerts: alerts.count ?? 0, pendingMaintenance: maintenance.count ?? 0, tripsToday: trips.count ?? 0,
