@@ -30,6 +30,7 @@ export default function FuelPage() {
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
+  const [migrationRequired,setMigrationRequired]=useState(false);
 
   const load=useCallback(async()=>{
     setLoading(true);setError("");
@@ -38,7 +39,7 @@ export default function FuelPage() {
       const [fd,vd]=await Promise.all([fr.json(),vr.json()]);
       if(!fr.ok)throw new Error(fd.error||"Impossible de charger les ravitaillements.");
       if(!vr.ok)throw new Error(vd.error||"Impossible de charger les véhicules.");
-      setLogs(fd.fuel_logs??[]);setVehicles(vd.vehicles??[]);
+      setLogs(fd.fuel_logs??[]);setVehicles(vd.vehicles??[]);setMigrationRequired(Boolean(fd.migration_required));
       if(!vehicleId&&vd.vehicles?.[0])setVehicleId(vd.vehicles[0].id);
     }catch(e){setError(e instanceof Error?e.message:"Erreur de chargement.");}
     finally{setLoading(false);}
@@ -67,10 +68,11 @@ export default function FuelPage() {
     <Link href="/dashboard" className="inline-flex items-center gap-2 text-sm text-slate-500 hover:text-blue-600"><ArrowLeft size={16}/> Tableau de bord</Link>
     <div className="mt-5 mb-6 flex flex-wrap items-end justify-between gap-4">
       <div><p className="text-sm font-bold text-blue-600">GESTION DE FLOTTE</p><h1 className="mt-1 text-3xl font-extrabold">Carburant</h1><p className="mt-1 text-slate-500">Suivi des pleins, coûts et kilométrage par véhicule.</p></div>
-      <button type="button" onClick={()=>setOpen(true)} disabled={!vehicles.length} className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-3 font-bold text-white disabled:opacity-40"><Plus size={17}/> Enregistrer un plein</button>
+      <button type="button" onClick={()=>setOpen(true)} disabled={!vehicles.length||migrationRequired} title={migrationRequired?"Appliquez d'abord la migration SQL 0011":undefined} className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-3 font-bold text-white disabled:opacity-40"><Plus size={17}/> Enregistrer un plein</button>
     </div>
     {error&&<p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
     {notice&&<p className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">{notice}</p>}
+    {migrationRequired&&<p role="status" className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">La table de carburant n'est pas encore créée dans Supabase. Appliquez <strong>supabase/migrations/0011_telematics_fuel_and_driving.sql</strong> dans SQL Editor pour activer l'enregistrement des pleins.</p>}
     <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
       <article className="rounded-2xl border border-slate-200 bg-white p-5"><div className="flex items-center gap-2 text-sm text-slate-500"><Fuel size={17}/> Volume enregistré</div><p className="mt-2 text-3xl font-extrabold">{totalLiters.toLocaleString("fr-FR",{maximumFractionDigits:1})} <span className="text-sm text-slate-500">L</span></p></article>
       <article className="rounded-2xl border border-slate-200 bg-white p-5"><div className="flex items-center gap-2 text-sm text-slate-500"><Wallet size={17}/> Dépenses enregistrées</div><p className="mt-2 text-3xl font-extrabold">{totalCost.toLocaleString("fr-FR",{maximumFractionDigits:2})} <span className="text-sm text-slate-500">MAD*</span></p></article>
