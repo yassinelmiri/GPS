@@ -1,31 +1,92 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback,useEffect,useState } from "react";
-import { Activity,AlertTriangle,CarFront,ChevronRight,Gauge,MapPinned,RadioTower,Route,Users,Wrench,Bell,RefreshCw,LoaderCircle,FileSpreadsheet } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Activity, AlertTriangle, Bell, CarFront, ChevronRight, FileSpreadsheet, LoaderCircle, MapPinned, RadioTower, RefreshCw, Route, Users, Wrench } from "lucide-react";
 
-type Vehicle={id:string;registration:string;make:string|null;model:string|null;status:"moving"|"stopped"|"offline"};
-type Summary={branding?:{dashboard_title:string;dashboard_color:string};accessModules:string[];metrics:{vehicles:number;drivers:number;devices:number;unreadAlerts:number;pendingMaintenance:number;tripsToday:number;moving:number;stopped:number;offline:number};recentVehicles:Vehicle[];livePositions:{id:number;vehicle_id:string;recorded_at:string}[]};
-const navigation=[["Vue d'ensemble","/dashboard"],["Véhicules","/dashboard/vehicles"],["Carte GPS","/dashboard/map"],["Appareils GPS","/dashboard/gps-devices"],["Trajets","/dashboard/trips"],["Conducteurs","/dashboard/drivers"],["Alertes","/dashboard/alerts"],["Maintenance","/dashboard/maintenance"],["Zones GPS","/dashboard/geofences"],["Rapports","/dashboard/reports"],["Équipe & accès","/dashboard/team"],["Factures","/dashboard/invoices"],["Personnalisation","/dashboard/appearance"]];
-export default function Dashboard(){
- const [data,setData]=useState<Summary|null>(null);const [loading,setLoading]=useState(true);const [error,setError]=useState("");
- const load=useCallback(async()=>{setError("");try{const r=await fetch("/api/dashboard/summary",{cache:"no-store"});const d=await r.json();if(!r.ok)throw new Error(d.error||"Impossible de charger le tableau de bord.");setData(d);}catch(e){setError(e instanceof Error?e.message:"Erreur de chargement.");}finally{setLoading(false);}},[]);
- useEffect(()=>{void load();const timer=window.setInterval(()=>void load(),30000);return()=>window.clearInterval(timer);},[load]);
- const m=data?.metrics;const total=Math.max(1,(m?.vehicles??0));
- const statusText={moving:"En mouvement",stopped:"À l'arrêt",offline:"Hors ligne"};
- const statusStyle={moving:"bg-emerald-50 text-emerald-700",stopped:"bg-amber-50 text-amber-700",offline:"bg-slate-100 text-slate-600"};
- const cards=[{label:"Véhicules",value:m?.vehicles??0,icon:<CarFront size={19}/>,href:"/dashboard/vehicles"},{label:"Conducteurs",value:m?.drivers??0,icon:<Users size={19}/>,href:"/dashboard/drivers"},{label:"Appareils GPS",value:m?.devices??0,icon:<RadioTower size={19}/>,href:"/dashboard/gps-devices"},{label:"Alertes non lues",value:m?.unreadAlerts??0,icon:<AlertTriangle size={19}/>,href:"/dashboard/alerts"}];
- return <div className="min-h-screen flex bg-[#f4f6fa]">
- <aside className="hidden lg:flex w-64 bg-[#0b1730] text-white flex-col p-5"><Link href="/" className="font-extrabold text-xl flex gap-2 items-center"><span className="bg-blue-600 p-2 rounded-xl"><MapPinned size={19}/></span>FleetPilot</Link><div className="mt-10 text-[10px] tracking-[.2em] text-slate-500 font-bold">ESPACE ENTREPRISE</div><nav className="mt-3 space-y-1">{navigation.filter(([label,url])=>url==="/dashboard"||data?.accessModules.includes(({"/dashboard/vehicles":"vehicles","/dashboard/map":"map","/dashboard/gps-devices":"gps_devices","/dashboard/trips":"trips","/dashboard/drivers":"drivers","/dashboard/alerts":"alerts","/dashboard/maintenance":"maintenance","/dashboard/geofences":"geofences","/dashboard/reports":"reports","/dashboard/team":"team","/dashboard/invoices":"invoices","/dashboard/appearance":"appearance"} as Record<string,string>)[url]??"")).map(([label,url])=><Link key={url} href={url} style={url==="/dashboard"?{backgroundColor:data?.branding?.dashboard_color??"#2563eb"}:undefined} className={`flex items-center gap-3 px-3 py-3 rounded-xl text-sm ${url==="/dashboard"?"text-white":"text-slate-300 hover:bg-white/10"}`}>{url==="/dashboard"?<Gauge size={18}/>:url.includes("vehicles")?<CarFront size={18}/>:url.includes("map")?<MapPinned size={18}/>:url.includes("gps-devices")?<RadioTower size={18}/>:url.includes("trips")?<Route size={18}/>:url.includes("drivers")?<Users size={18}/>:url.includes("alerts")?<Bell size={18}/>:url.includes("geofences")?<MapPinned size={18}/>:url.includes("reports")?<FileSpreadsheet size={18}/>:url.includes("team")?<Users size={18}/>:url.includes("invoices")?<FileSpreadsheet size={18}/>:url.includes("appearance")?<Activity size={18}/>:<Wrench size={18}/>} {label}</Link>)}</nav><div className="mt-auto bg-white/5 border border-white/10 rounded-xl p-4"><p className="text-xs text-slate-400">ENVIRONNEMENT</p><p className="font-bold text-sm mt-1">Données entreprise</p><p className="text-xs text-slate-400 mt-2">Indicateurs chargés depuis Supabase.</p></div></aside>
- <main className="flex-1 min-w-0"><header className="bg-white border-b border-slate-200 px-5 md:px-8 py-4 flex justify-between items-center"><div><p className="text-xs text-slate-500">Entreprise / Vue d'ensemble</p><h1 className="font-extrabold text-xl mt-1">{data?.branding?.dashboard_title??"Tableau de bord"}</h1></div><button onClick={()=>void load()} className="inline-flex items-center gap-2 text-sm border border-slate-200 rounded-xl px-3 py-2"><RefreshCw size={15}/> Actualiser</button></header>
- <div className="p-5 md:p-8 max-w-[1500px] mx-auto"><div className="flex flex-wrap justify-between gap-3 items-end mb-6"><div><h2 className="text-2xl font-extrabold" style={{color:data?.branding?.dashboard_color??"#14213d"}}>Vue de votre flotte</h2><p className="text-sm text-slate-500 mt-1">Indicateurs actualisés automatiquement toutes les 30 secondes.</p></div><span className="text-xs text-slate-500">Données réelles · entreprise connectée</span></div>
- {error&&<p role="alert" className="mb-4 rounded-xl bg-red-50 border border-red-200 p-3 text-sm text-red-700">{error}</p>}
- <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">{cards.map(card=><Link key={card.label} href={card.href} className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow"><div className="flex justify-between items-center"><span className="text-sm text-slate-500">{card.label}</span><span className="p-2 rounded-xl bg-blue-50 text-blue-600">{card.icon}</span></div><p className="text-3xl font-extrabold mt-3">{loading?"—":card.value}</p><p className="text-xs text-blue-600 mt-1">Consulter <ChevronRight className="inline" size={13}/></p></Link>)}</div>
- <div className="grid xl:grid-cols-[1.5fr_1fr] gap-5 mt-5"><section className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm"><div className="flex justify-between items-center"><div><h3 className="font-extrabold">État de la flotte</h3><p className="text-xs text-slate-500 mt-1">Statut des véhicules enregistrés</p></div><Link href="/dashboard/map" className="text-sm text-blue-600 font-bold">Carte GPS <ChevronRight className="inline" size={15}/></Link></div>
- <div className="grid grid-cols-3 gap-3 text-center mt-7"><div><p className="text-xs text-slate-500">En mouvement</p><p className="text-2xl font-extrabold text-emerald-600">{m?.moving??"—"}</p></div><div><p className="text-xs text-slate-500">À l'arrêt</p><p className="text-2xl font-extrabold text-amber-600">{m?.stopped??"—"}</p></div><div><p className="text-xs text-slate-500">Hors ligne</p><p className="text-2xl font-extrabold text-slate-600">{m?.offline??"—"}</p></div></div><div className="h-2 flex rounded-full overflow-hidden bg-slate-100 mt-5"><div className="bg-emerald-500" style={{width:`${(m?.moving??0)/total*100}%`}}/><div className="bg-amber-400" style={{width:`${(m?.stopped??0)/total*100}%`}}/><div className="bg-slate-300" style={{width:`${(m?.offline??0)/total*100}%`}}/></div>
- <p className="text-xs text-slate-500 mt-4">{data?.livePositions.length??0} véhicule(s) avec une position GPS réelle disponible.</p><div className="mt-4 flex flex-wrap gap-2"><Link href="/dashboard/gps-devices" className="rounded-xl bg-blue-600 text-white text-sm font-bold px-4 py-2.5">Configurer un traceur</Link><Link href="/dashboard/map" className="rounded-xl border border-slate-200 text-sm font-bold px-4 py-2.5">Ouvrir la carte</Link></div></section>
- <section className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm"><h3 className="font-extrabold">À suivre</h3><p className="text-xs text-slate-500 mt-1">Activité et opérations</p><div className="space-y-5 mt-7"><Link href="/dashboard/trips" className="flex justify-between items-center"><span className="text-sm text-slate-600 flex items-center gap-2"><Route size={17}/> Trajets aujourd'hui</span><b className="text-xl">{m?.tripsToday??"—"}</b></Link><Link href="/dashboard/maintenance" className="flex justify-between items-center"><span className="text-sm text-slate-600 flex items-center gap-2"><Wrench size={17}/> Maintenance à faire</span><b className="text-xl">{m?.pendingMaintenance??"—"}</b></Link><Link href="/dashboard/alerts" className="flex justify-between items-center"><span className="text-sm text-slate-600 flex items-center gap-2"><Bell size={17}/> Alertes non lues</span><b className="text-xl">{m?.unreadAlerts??"—"}</b></Link></div></section></div>
- <section className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm mt-5"><div className="flex justify-between items-center mb-4"><div><h3 className="font-extrabold">Véhicules récents</h3><p className="text-xs text-slate-500 mt-1">Parc enregistré dans votre entreprise</p></div><Link href="/dashboard/vehicles" className="text-sm text-blue-600 font-bold">Gérer les véhicules <ChevronRight className="inline" size={15}/></Link></div>
- {loading?<p className="p-8 text-center text-slate-500"><LoaderCircle className="animate-spin inline mr-2"/>Chargement…</p>:!data?.recentVehicles.length?<p className="p-8 text-center text-slate-500">Aucun véhicule. Ajoutez votre premier véhicule.</p>:<div className="overflow-x-auto"><table className="w-full text-sm text-left"><thead className="text-xs text-slate-500 bg-slate-50"><tr><th className="p-3">Véhicule</th><th className="p-3">Immatriculation</th><th className="p-3">Statut</th></tr></thead><tbody>{data.recentVehicles.map(v=><tr key={v.id} className="border-b border-slate-100 last:border-0"><td className="p-3 font-bold">{[v.make,v.model].filter(Boolean).join(" ")||"Véhicule"}</td><td className="p-3 font-mono">{v.registration}</td><td className="p-3"><span className={`px-2.5 py-1 rounded-full text-xs ${statusStyle[v.status]}`}>{statusText[v.status]}</span></td></tr>)}</tbody></table></div>}</section>
- </div></main></div>;
+type Vehicle = { id: string; registration: string; make: string | null; model: string | null; status: "moving" | "stopped" | "offline" };
+type Summary = {
+  branding?: { dashboard_title?: string; dashboard_color?: string };
+  accessModules: string[];
+  metrics: { vehicles: number; drivers: number; devices: number; unreadAlerts: number; pendingMaintenance: number; tripsToday: number; moving: number; stopped: number; offline: number };
+  recentVehicles: Vehicle[];
+  livePositions: { id: number; vehicle_id: string; recorded_at: string }[];
+};
+
+export default function Dashboard() {
+  const [data, setData] = useState<Summary | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const load = useCallback(async () => {
+    setError("");
+    try {
+      const response = await fetch("/api/dashboard/summary", { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Impossible de charger le tableau de bord.");
+      setData(result);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Erreur de chargement.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+    const timer = window.setInterval(() => void load(), 30000);
+    return () => window.clearInterval(timer);
+  }, [load]);
+
+  const metrics = data?.metrics;
+  const total = Math.max(1, metrics?.vehicles ?? 0);
+  const cards = [
+    { label: "Véhicules", value: metrics?.vehicles ?? 0, icon: CarFront, href: "/dashboard/vehicles", key: "vehicles" },
+    { label: "Conducteurs", value: metrics?.drivers ?? 0, icon: Users, href: "/dashboard/drivers", key: "drivers" },
+    { label: "Appareils GPS", value: metrics?.devices ?? 0, icon: RadioTower, href: "/dashboard/gps-devices", key: "gps_devices" },
+    { label: "Alertes non lues", value: metrics?.unreadAlerts ?? 0, icon: AlertTriangle, href: "/dashboard/alerts", key: "alerts" },
+  ];
+  const status = [
+    { label: "En mouvement", value: metrics?.moving ?? 0, color: "bg-emerald-500", text: "text-emerald-400" },
+    { label: "À l'arrêt", value: metrics?.stopped ?? 0, color: "bg-amber-400", text: "text-amber-300" },
+    { label: "Hors ligne", value: metrics?.offline ?? 0, color: "bg-slate-500", text: "text-slate-400" },
+  ];
+  const statusLabel = { moving: "En mouvement", stopped: "À l'arrêt", offline: "Hors ligne" };
+  const statusClass = { moving: "text-emerald-400 bg-emerald-500/10", stopped: "text-amber-300 bg-amber-500/10", offline: "text-slate-400 bg-slate-500/10" };
+
+  return <div className="mx-auto max-w-[1600px] space-y-6 p-4 sm:p-6 xl:p-8">
+    <div className="flex flex-wrap items-end justify-between gap-4">
+      <div><p className="text-xs font-bold uppercase tracking-[.2em] text-red-400">VUE GLOBALE</p><h2 className="mt-2 text-2xl font-black text-white sm:text-3xl">Vue de votre flotte</h2><p className="mt-2 text-sm text-slate-400">Suivez vos véhicules et vos opérations en temps réel.</p></div>
+      <button onClick={() => void load()} className="fleet-button-secondary inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold"><RefreshCw size={15}/> Actualiser</button>
+    </div>
+    {error && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300">{error}</p>}
+    <div className="grid grid-cols-2 gap-3 xl:grid-cols-4 xl:gap-5">
+      {cards.filter(card => data?.accessModules?.includes(card.key)).map(({ label, value, icon: Icon, href }) => <Link key={label} href={href} className="fleet-card group rounded-2xl border p-4 sm:p-5">
+        <div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold text-slate-400 sm:text-sm">{label}</span><span className="rounded-xl bg-red-500/10 p-2.5 text-red-400"><Icon size={19}/></span></div>
+        <p className="mt-4 text-3xl font-black text-white">{loading ? <LoaderCircle className="animate-spin text-slate-500" size={25}/> : value}</p>
+        <p className="mt-2 text-xs font-bold text-red-400">Voir les détails <ChevronRight className="inline" size={14}/></p>
+      </Link>)}
+    </div>
+    <div className="grid gap-5 xl:grid-cols-[1.4fr_1fr]">
+      <section className="fleet-card rounded-2xl border p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-extrabold text-white">État de la flotte</h3><p className="mt-1 text-xs text-slate-400">Répartition des véhicules par statut</p></div><Link href="/dashboard/map" className="text-sm font-bold text-red-400 hover:text-red-300">Ouvrir la carte <ChevronRight className="inline" size={15}/></Link></div>
+        <div className="mt-8 grid grid-cols-3 gap-2 text-center">{status.map(item => <div key={item.label}><p className="text-[11px] text-slate-400 sm:text-xs">{item.label}</p><p className={"mt-2 text-2xl font-black " + item.text}>{loading ? "—" : item.value}</p></div>)}</div>
+        <div className="mt-5 flex h-2 overflow-hidden rounded-full bg-slate-800">{status.map(item => <div key={item.label} className={item.color} style={{ width: ((item.value / total) * 100) + "%" }}/>)}</div>
+        <p className="mt-4 flex items-center gap-2 text-xs text-slate-500"><Activity size={14} className="text-red-400"/>{data?.livePositions?.length ?? 0} véhicule(s) avec une position GPS disponible.</p>
+        <div className="mt-5 flex flex-wrap gap-2"><Link href="/dashboard/vehicles" className="fleet-button-primary rounded-xl px-4 py-2.5 text-sm font-bold">Gérer les véhicules</Link><Link href="/dashboard/map" className="fleet-button-secondary rounded-xl px-4 py-2.5 text-sm font-bold">Carte GPS</Link></div>
+      </section>
+      <section className="fleet-card rounded-2xl border p-5 sm:p-6">
+        <h3 className="font-extrabold text-white">Activité à suivre</h3><p className="mt-1 text-xs text-slate-400">Les opérations importantes</p>
+        <div className="mt-6 space-y-2">
+          <Link href="/dashboard/trips" className="fleet-row flex items-center justify-between rounded-xl p-3"><span className="flex items-center gap-3 text-sm text-slate-300"><Route size={17} className="text-red-400"/> Trajets aujourd'hui</span><b className="text-lg text-white">{metrics?.tripsToday ?? "—"}</b></Link>
+          <Link href="/dashboard/maintenance" className="fleet-row flex items-center justify-between rounded-xl p-3"><span className="flex items-center gap-3 text-sm text-slate-300"><Wrench size={17} className="text-red-400"/> Maintenance à faire</span><b className="text-lg text-white">{metrics?.pendingMaintenance ?? "—"}</b></Link>
+          <Link href="/dashboard/alerts" className="fleet-row flex items-center justify-between rounded-xl p-3"><span className="flex items-center gap-3 text-sm text-slate-300"><Bell size={17} className="text-red-400"/> Alertes non lues</span><b className="text-lg text-white">{metrics?.unreadAlerts ?? "—"}</b></Link>
+        </div>
+      </section>
+    </div>
+    <section className="fleet-card overflow-hidden rounded-2xl border">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/5 p-5 sm:px-6"><div><h3 className="font-extrabold text-white">Véhicules récents</h3><p className="mt-1 text-xs text-slate-400">Derniers véhicules enregistrés</p></div><Link href="/dashboard/vehicles" className="text-sm font-bold text-red-400">Tous les véhicules <ChevronRight className="inline" size={15}/></Link></div>
+      {loading ? <p className="p-8 text-center text-slate-500"><LoaderCircle className="mr-2 inline animate-spin"/>Chargement…</p> : !data?.recentVehicles?.length ? <p className="p-10 text-center text-sm text-slate-400">Aucun véhicule enregistré pour le moment.</p> : <div className="overflow-x-auto"><table className="w-full min-w-[520px] text-left text-sm"><thead className="bg-white/[.025] text-xs text-slate-500"><tr><th className="p-4">Véhicule</th><th className="p-4">Immatriculation</th><th className="p-4">Statut</th></tr></thead><tbody>{data.recentVehicles.map(vehicle => <tr key={vehicle.id} className="border-t border-white/5"><td className="p-4 font-bold text-slate-200">{[vehicle.make, vehicle.model].filter(Boolean).join(" ") || "Véhicule"}</td><td className="p-4 font-mono text-slate-400">{vehicle.registration}</td><td className="p-4"><span className={"rounded-full px-3 py-1 text-xs font-bold " + statusClass[vehicle.status]}>{statusLabel[vehicle.status]}</span></td></tr>)}</tbody></table></div>}
+    </section>
+  </div>;
 }

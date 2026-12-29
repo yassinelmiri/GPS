@@ -1,0 +1,100 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  Activity, AlertTriangle, Bell, CarFront, FileSpreadsheet, Gauge, LogOut,
+  MapPinned, Menu, RadioTower, Route, Settings2, ShieldCheck, Users, Wrench, X
+} from "lucide-react";
+
+type Summary = {
+  branding?: { dashboard_title?: string; dashboard_color?: string };
+  accessModules?: string[];
+};
+
+const items = [
+  { label: "Vue d'ensemble", href: "/dashboard", key: "dashboard", icon: Gauge },
+  { label: "Véhicules", href: "/dashboard/vehicles", key: "vehicles", icon: CarFront },
+  { label: "Carte GPS", href: "/dashboard/map", key: "map", icon: MapPinned },
+  { label: "Appareils GPS", href: "/dashboard/gps-devices", key: "gps_devices", icon: RadioTower },
+  { label: "Trajets", href: "/dashboard/trips", key: "trips", icon: Route },
+  { label: "Conducteurs", href: "/dashboard/drivers", key: "drivers", icon: Users },
+  { label: "Alertes", href: "/dashboard/alerts", key: "alerts", icon: Bell },
+  { label: "Maintenance", href: "/dashboard/maintenance", key: "maintenance", icon: Wrench },
+  { label: "Zones GPS", href: "/dashboard/geofences", key: "geofences", icon: MapPinned },
+  { label: "Rapports", href: "/dashboard/reports", key: "reports", icon: FileSpreadsheet },
+  { label: "Équipe & accès", href: "/dashboard/team", key: "team", icon: ShieldCheck },
+  { label: "Factures", href: "/dashboard/invoices", key: "invoices", icon: FileSpreadsheet },
+  { label: "Personnalisation", href: "/dashboard/appearance", key: "appearance", icon: Settings2 },
+];
+
+export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const [summary, setSummary] = useState<Summary | null>(null);
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/dashboard/summary", { cache: "no-store" })
+      .then(async (r) => {
+        const d = await r.json();
+        if (!r.ok) throw new Error(d.error || "Chargement impossible");
+        if (active) setSummary(d);
+      })
+      .catch(() => { if (active) setSummary(null); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => { setMobileOpen(false); }, [pathname]);
+
+  const visibleItems = useMemo(() => {
+    const allowed = summary?.accessModules;
+    return items.filter((item) => item.key === "dashboard" || !allowed || allowed.includes(item.key));
+  }, [summary]);
+
+  const title = items.find((item) => item.href === pathname)?.label
+    ?? items.find((item) => pathname.startsWith(item.href + "/"))?.label
+    ?? "Espace entreprise";
+
+  const sidebar = (
+    <aside className="fleet-sidebar flex h-full w-[276px] shrink-0 flex-col">
+      <Link href="/dashboard" className="flex items-center gap-3 px-6 py-7">
+        <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-red-600 text-white shadow-lg shadow-red-950/40"><MapPinned size={22}/></span>
+        <span><strong className="block text-lg font-black tracking-tight text-white">TRAKSYLA</strong><small className="text-[10px] font-bold tracking-[.22em] text-red-300">FLEET MANAGEMENT</small></span>
+      </Link>
+      <div className="px-6 pb-3 text-[10px] font-extrabold tracking-[.2em] text-slate-500">MENU PRINCIPAL</div>
+      <nav className="flex-1 space-y-1 overflow-y-auto px-3 pb-5">
+        {visibleItems.map(({ label, href, icon: Icon }) => {
+          const active = href === "/dashboard" ? pathname === href : pathname === href || pathname.startsWith(href + "/");
+          return <Link key={href} href={href} aria-current={active ? "page" : undefined}
+            className={"fleet-nav-link flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold transition " + (active ? "is-active" : "")}>
+            <Icon size={18}/><span>{label}</span>{active && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-red-400"/>}
+          </Link>;
+        })}
+      </nav>
+      <div className="m-4 rounded-2xl border border-white/10 bg-white/[.04] p-4">
+        <div className="flex items-center gap-2 text-xs font-bold text-slate-300"><Activity size={15} className="text-red-400"/> SYSTÈME ACTIF</div>
+        <p className="mt-2 text-[11px] leading-5 text-slate-500">Votre espace de gestion de flotte et de suivi GPS.</p>
+      </div>
+    </aside>
+  );
+
+  return (
+    <div className="fleet-shell min-h-screen">
+      <div className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-40 lg:block">{sidebar}</div>
+      {mobileOpen && <button aria-label="Fermer le menu" onClick={() => setMobileOpen(false)} className="fixed inset-0 z-40 bg-black/70 lg:hidden"/>}
+      <div className={"fleet-mobile-drawer fixed inset-y-0 left-0 z-50 transition-transform duration-200 lg:hidden " + (mobileOpen ? "translate-x-0" : "-translate-x-full")}>{sidebar}<button onClick={() => setMobileOpen(false)} aria-label="Fermer le menu" className="absolute right-3 top-4 rounded-lg p-2 text-white"><X size={20}/></button></div>
+      <div className="min-h-screen lg:pl-[276px]">
+        <header className="fleet-topbar sticky top-0 z-30 flex h-[76px] items-center justify-between border-b px-4 sm:px-7">
+          <div className="flex min-w-0 items-center gap-3">
+            <button onClick={() => setMobileOpen(true)} aria-label="Ouvrir le menu" className="rounded-xl border p-2.5 text-slate-200 lg:hidden"><Menu size={19}/></button>
+            <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-[.18em] text-red-400">TRAKSYLA / FLEET</p><h1 className="truncate text-lg font-extrabold text-white sm:text-xl">{pathname === "/dashboard" ? summary?.branding?.dashboard_title || "Tableau de bord" : title}</h1></div>
+          </div>
+          <Link href="/dashboard/appearance" className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-bold text-slate-300 hover:border-red-500/40 hover:text-white"><Settings2 size={15}/><span className="hidden sm:inline">Paramètres</span></Link>
+        </header>
+        <main className="min-w-0">{children}</main>
+      </div>
+    </div>
+  );
+}
