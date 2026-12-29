@@ -18,6 +18,7 @@ export async function GET(request: Request) {
     if (historyVehicleId) query = query.eq("vehicle_id", historyVehicleId);
     const { data, error } = await query.limit(historyMode ? 5000 : 500);
     if (error) throw error;
+    if (historyMode) return NextResponse.json({ positions: data ?? [] });
     const latest = new Map<string, (typeof data)[number]>();
     for (const position of data ?? []) {
       if (!latest.has(position.vehicle_id)) latest.set(position.vehicle_id, position);
