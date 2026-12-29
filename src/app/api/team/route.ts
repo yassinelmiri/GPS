@@ -40,10 +40,10 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const { user, companyId, role: actorRole } = await getCurrentCompany();
+    const { supabase, user, companyId, role: actorRole } = await getCurrentCompany();
     if (!user) return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
     if (!companyId || !["super_admin","company_admin"].includes(actorRole ?? "")) return NextResponse.json({ error: "Accès réservé aux administrateurs." }, { status: 403 });
-    const parsed = createSchema.safeParse(await request.json());
+    if (!(await hasModuleAccess(supabase,user.id,companyId,actorRole,"team",true))) return NextResponse.json({ error: "Gestion de equipe non autorisee." }, { status: 403 });\n    const parsed = createSchema.safeParse(await request.json());
     if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Données invalides." }, { status: 400 });
     const input = parsed.data;
     const actorAccess = adminClient();
@@ -80,7 +80,7 @@ export async function PATCH(request: Request) {
     const { user, companyId, role: actorRole } = await getCurrentCompany();
     if (!user) return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
     if (!companyId || !["super_admin","company_admin"].includes(actorRole ?? "")) return NextResponse.json({ error: "Accès réservé aux administrateurs." }, { status: 403 });
-    const parsed = updateSchema.safeParse(await request.json());
+    if (!(await hasModuleAccess(supabase,user.id,companyId,actorRole,"team",true))) return NextResponse.json({ error: "Gestion de equipe non autorisee." }, { status: 403 });\n    const parsed = updateSchema.safeParse(await request.json());
     if (!parsed.success) return NextResponse.json({ error: "Données de permissions invalides." }, { status: 400 });
     if (parsed.data.user_id === user.id) return NextResponse.json({ error: "Vous ne pouvez pas modifier vos propres droits ici." }, { status: 400 });
     const service = adminClient();
