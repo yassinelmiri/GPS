@@ -26,6 +26,14 @@ export async function GET() {
     const { supabase, user, companyId, role } = await getCurrentCompany();
     if (!user) return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
     if (!companyId || !["super_admin","company_admin"].includes(role ?? "")) return NextResponse.json({ error: "Accès réservé aux administrateurs." }, { status: 403 });
+    if (role === "company_admin") {
+      const bootstrapService = adminClient();
+      const { error: teamPermissionError } = await bootstrapService.from("module_permissions").upsert(
+        { company_id: companyId, user_id: user.id, module_key: "team", can_view: true, can_manage: true, granted_by: user.id, updated_at: new Date().toISOString() },
+        { onConflict: "company_id,user_id,module_key" },
+      );
+      if (teamPermissionError) throw teamPermissionError;
+    }
     if (!(await hasModuleAccess(supabase,user.id,companyId,role,"team",false))) return NextResponse.json({ error: "Module Equipe non autorise." }, { status: 403 });
     const [{ data: memberRows, error: memberError }, { data: permissions, error: permissionError }] = await Promise.all([
       supabase.from("company_members").select("user_id,role,manager_id,created_at").eq("company_id", companyId).order("created_at", { ascending: true }),
