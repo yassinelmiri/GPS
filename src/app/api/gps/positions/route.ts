@@ -18,7 +18,30 @@ export async function GET() {
     for (const position of data ?? []) {
       if (!latest.has(position.vehicle_id)) latest.set(position.vehicle_id, position);
     }
-    return NextResponse.json({ positions: Array.from(latest.values()) });
+
+    const vehicleIds = Array.from(latest.keys());
+    const distanceByVehicle = new Map<string, number>();
+    if (vehicleIds.length) {
+      const { data: trips, error: tripsError } = await supabase
+        .from("trips")
+        .select("vehicle_id,distance_km")
+        .eq("company_id", companyId)
+        .in("vehicle_id", vehicleIds);
+      if (tripsError) throw tripsError;
+      for (const trip of trips ?? []) {
+        if (trip.distance_km == null) continue;
+        distanceByVehicle.set(
+          trip.vehicle_id,
+          (distanceByVehicle.get(trip.vehicle_id) ?? 0) + Number(trip.distance_km),
+        );
+      }
+    }
+
+    const positions = Array.from(latest.values()).map(position => ({
+      ...position,
+      total_distance_km: distanceByVehicle.get(position.vehicle_id) ?? 0,
+    }));
+    return NextResponse.json({ positions });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Erreur serveur." }, { status: 500 });
   }

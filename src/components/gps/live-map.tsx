@@ -13,6 +13,7 @@ export type LivePosition = {
   speed_kmh: number | null;
   heading: number | null;
   recorded_at: string;
+  total_distance_km?: number;
   vehicles: { registration: string; make: string | null; model: string | null } | null;
 };
 export type LiveGeofence = {
@@ -33,7 +34,7 @@ function FitPositions({ positions, geofences }: { positions: LivePosition[]; geo
   return null;
 }
 
-export default function LiveMap({ positions, geofences = [] }: { positions: LivePosition[]; geofences?: LiveGeofence[] }) {
+export default function LiveMap({ positions, geofences = [], selectedVehicleId, onSelectVehicle }: { positions: LivePosition[]; geofences?: LiveGeofence[]; selectedVehicleId?: string | null; onSelectVehicle?: (position: LivePosition) => void }) {
   const center: LatLngExpression = positions.length
     ? [positions[0].latitude, positions[0].longitude]
     : geofences.length
@@ -55,8 +56,9 @@ export default function LiveMap({ positions, geofences = [] }: { positions: Live
         </Circle>
       ))}
       {positions.map((position) => (
-        <CircleMarker key={position.vehicle_id} center={[position.latitude, position.longitude]} radius={9}
-          pathOptions={{ color: "#ffffff", weight: 2, fillColor: position.speed_kmh && position.speed_kmh > 3 ? "#16a34a" : "#2563eb", fillOpacity: 1 }}>
+        <CircleMarker key={position.vehicle_id} center={[position.latitude, position.longitude]} radius={selectedVehicleId === position.vehicle_id ? 13 : 9}
+          eventHandlers={{ click: () => onSelectVehicle?.(position) }}
+          pathOptions={{ color: selectedVehicleId === position.vehicle_id ? "#f59e0b" : "#ffffff", weight: selectedVehicleId === position.vehicle_id ? 4 : 2, fillColor: position.speed_kmh && position.speed_kmh > 3 ? "#16a34a" : "#2563eb", fillOpacity: 1 }}>
           <Popup>
             <strong>{position.vehicles?.registration ?? "Véhicule"}</strong><br />
             {[position.vehicles?.make, position.vehicles?.model].filter(Boolean).join(" ")}<br />
