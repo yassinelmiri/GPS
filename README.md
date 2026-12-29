@@ -14,6 +14,10 @@ Application SaaS de gestion de flotte développée avec Next.js, TypeScript, Tai
 - Historique des trajets.
 - Alertes et maintenance.
 - Rapports de flotte : filtres par période, distances et trajets par véhicule, alertes et export CSV compatible Excel.
+- Gestion hiérarchique des équipes : le propriétaire invite les administrateurs ; chaque administrateur invite et gère ses agents.
+- Permissions granulaires par module (lecture / gestion), appliquées dans l’interface et par les politiques RLS Supabase.
+- Personnalisation du tableau de bord : titre et couleur principale par entreprise.
+- Facturation : création des factures, client, devise EUR/MAD/USD, échéance, statuts, suivi des montants et export CSV.
 - Base multi-tenant avec politiques RLS et contrôle des rôles.
 
 ## Configuration
@@ -37,6 +41,8 @@ Appliquer dans l'ordre les fichiers du dossier `supabase/migrations` :
 2. `0002_platform_modules.sql`
 3. `0003_gps_device_security.sql`
 4. `0004_role_permissions.sql`
+5. `0005_hierarchical_access_billing_branding.sql`
+6. `0006_enforce_module_permissions.sql`
 
 Le compte administrateur initial doit être créé via Supabase Admin API avec :
 
@@ -78,7 +84,10 @@ Le serveur vérifie le hash SHA-256 du token, retrouve l'appareil et le véhicul
 - `/dashboard/alerts`
 - `/dashboard/maintenance`
 - `/dashboard/reports`
+- `/dashboard/team`
+- `/dashboard/invoices`
+- `/dashboard/appearance`
 
 ## Vérifications avant production
 
-Exécuter `npm run typecheck` et `npm run build`, appliquer toutes les migrations, vérifier les politiques RLS pour chaque rôle et tester l'ingestion avec un appareil réel ou un simulateur. Le support TCP/UDP natif des traceurs et les intégrations de paiement nécessitent encore leurs services dédiés.
+Exécuter `npm run typecheck` et `npm run build`, appliquer toutes les migrations, vérifier les politiques RLS pour chaque rôle et tester l'ingestion avec un appareil réel ou un simulateur. Le support TCP/UDP natif des traceurs, la génération de PDF de facture et les intégrations de paiement nécessitent encore leurs services dédiés. Les factures actuelles sont des enregistrements de gestion exportables en CSV ; elles ne déclenchent pas de paiement automatique.
