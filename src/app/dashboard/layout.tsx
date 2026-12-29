@@ -4,15 +4,14 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Activity, AlertTriangle, Bell, CarFront, FileSpreadsheet, Gauge, LogOut,
-  MapPinned, Menu, RadioTower, Route, Settings2, ShieldCheck, Users, Wrench, X
+  Activity, Bell, CarFront, FileSpreadsheet, Gauge, MapPinned, Menu,
+  RadioTower, Route, Settings2, ShieldCheck, Users, Wrench, X
 } from "lucide-react";
 
-type Summary = {
-  branding?: { dashboard_title?: string; dashboard_color?: string };
-  accessModules?: string[];
-};
+type Branding = { dashboard_title?: string | null; dashboard_color?: string | null };
+type Summary = { branding?: Branding; accessModules?: string[] };
 
+const DEFAULT_COLOR = "#dc2626";
 const items = [
   { label: "Vue d'ensemble", href: "/dashboard", key: "dashboard", icon: Gauge },
   { label: "Véhicules", href: "/dashboard/vehicles", key: "vehicles", icon: CarFront },
@@ -36,14 +35,21 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   useEffect(() => {
     let active = true;
-    fetch("/api/dashboard/summary", { cache: "no-store" })
+    const load = () => fetch("/api/dashboard/summary", { cache: "no-store" })
       .then(async (r) => {
         const d = await r.json();
         if (!r.ok) throw new Error(d.error || "Chargement impossible");
         if (active) setSummary(d);
       })
       .catch(() => { if (active) setSummary(null); });
-    return () => { active = false; };
+    load();
+    const onBrandingUpdate = (event: Event) => {
+      const detail = (event as CustomEvent<Branding>).detail;
+      if (detail && active) setSummary((current) => ({ ...current, branding: detail }));
+      load();
+    };
+    window.addEventListener("fleet-branding-updated", onBrandingUpdate);
+    return () => { active = false; window.removeEventListener("fleet-branding-updated", onBrandingUpdate); };
   }, []);
 
   useEffect(() => { setMobileOpen(false); }, [pathname]);
@@ -56,12 +62,16 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const title = items.find((item) => item.href === pathname)?.label
     ?? items.find((item) => pathname.startsWith(item.href + "/"))?.label
     ?? "Espace entreprise";
+  const dashboardTitle = summary?.branding?.dashboard_title?.trim() || "TRAKSYLA";
+  const brandColor = /^#[0-9a-fA-F]{6}$/.test(summary?.branding?.dashboard_color || "")
+    ? summary!.branding!.dashboard_color! : DEFAULT_COLOR;
+  const shellStyle = { "--brand-color": brandColor, "--brand-color-hover": brandColor } as React.CSSProperties;
 
   const sidebar = (
     <aside className="fleet-sidebar flex h-full w-[276px] shrink-0 flex-col">
       <Link href="/dashboard" className="flex items-center gap-3 px-6 py-7">
-        <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-red-600 text-white shadow-lg shadow-red-950/40"><MapPinned size={22}/></span>
-        <span><strong className="block text-lg font-black tracking-tight text-white">TRAKSYLA</strong><small className="text-[10px] font-bold tracking-[.22em] text-red-300">FLEET MANAGEMENT</small></span>
+        <span className="fleet-brand-mark flex h-11 w-11 items-center justify-center rounded-2xl text-white shadow-lg"><MapPinned size={22}/></span>
+        <span className="min-w-0"><strong className="block truncate text-lg font-black tracking-tight text-white">{dashboardTitle}</strong><small className="text-[10px] font-bold tracking-[.22em] text-red-300">FLEET MANAGEMENT</small></span>
       </Link>
       <div className="px-6 pb-3 text-[10px] font-extrabold tracking-[.2em] text-slate-500">MENU PRINCIPAL</div>
       <nav className="flex-1 space-y-1 overflow-y-auto px-3 pb-5">
@@ -74,14 +84,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         })}
       </nav>
       <div className="m-4 rounded-2xl border border-white/10 bg-white/[.04] p-4">
-        <div className="flex items-center gap-2 text-xs font-bold text-slate-300"><Activity size={15} className="text-red-400"/> SYSTÈME ACTIF</div>
+        <div className="flex items-center gap-2 text-xs font-bold text-slate-300"><Activity size={15} className="fleet-accent-text"/> SYSTÈME ACTIF</div>
         <p className="mt-2 text-[11px] leading-5 text-slate-500">Votre espace de gestion de flotte et de suivi GPS.</p>
       </div>
     </aside>
   );
 
   return (
-    <div className="fleet-shell min-h-screen">
+    <div className="fleet-shell min-h-screen" style={shellStyle}>
       <div className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-40 lg:block">{sidebar}</div>
       {mobileOpen && <button aria-label="Fermer le menu" onClick={() => setMobileOpen(false)} className="fixed inset-0 z-40 bg-black/70 lg:hidden"/>}
       <div className={"fleet-mobile-drawer fixed inset-y-0 left-0 z-50 transition-transform duration-200 lg:hidden " + (mobileOpen ? "translate-x-0" : "-translate-x-full")}>{sidebar}<button onClick={() => setMobileOpen(false)} aria-label="Fermer le menu" className="absolute right-3 top-4 rounded-lg p-2 text-white"><X size={20}/></button></div>
@@ -89,11 +99,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <header className="fleet-topbar sticky top-0 z-30 flex h-[76px] items-center justify-between border-b px-4 sm:px-7">
           <div className="flex min-w-0 items-center gap-3">
             <button onClick={() => setMobileOpen(true)} aria-label="Ouvrir le menu" className="rounded-xl border p-2.5 text-slate-200 lg:hidden"><Menu size={19}/></button>
-            <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-[.18em] text-red-400">TRAKSYLA / FLEET</p><h1 className="truncate text-lg font-extrabold text-white sm:text-xl">{pathname === "/dashboard" ? summary?.branding?.dashboard_title || "Tableau de bord" : title}</h1></div>
+            <div className="min-w-0"><p className="fleet-accent-text text-[10px] font-bold uppercase tracking-[.18em]">{dashboardTitle} / FLEET</p><h1 className="truncate text-lg font-extrabold text-white sm:text-xl">{pathname === "/dashboard" ? dashboardTitle : title}</h1></div>
           </div>
           <Link href="/dashboard/appearance" className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-bold text-slate-300 hover:border-red-500/40 hover:text-white"><Settings2 size={15}/><span className="hidden sm:inline">Paramètres</span></Link>
         </header>
-        <main className="min-w-0">{children}</main>
+        <div className="min-w-0">{children}</div>
       </div>
     </div>
   );
