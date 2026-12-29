@@ -53,7 +53,7 @@ export async function GET() {
     const ownRows = visiblePermissions.filter(p => p.user_id === user.id);
     const own = ownRows.length ? ownRows.filter(p => p.can_manage).map(p => p.module_key) : MODULES.filter(key => key !== "appearance");
     // Administrators can configure their workspace, but cannot delegate this control to agents.
-    const manageableModules = role === "super_admin" ? MODULES : own.filter(key => key !== "appearance");
+    const manageableModules = role === "super_admin" ? MODULES : own.filter(key => key !== "appearance" && key !== "team");
     const canManageTeam = await hasModuleAccess(supabase,user.id,companyId,role,"team",true);
     return NextResponse.json({ members: members ?? [], permissions: visiblePermissions, modules: MODULES, actorRole: role, actorUserId: user.id, manageableModules, canManageTeam });
   } catch (error) {
@@ -75,13 +75,13 @@ export async function POST(request: Request) {
     const actorAccess = adminClient();
     const { data: actorPermissions } = await actorAccess.from("module_permissions").select("module_key,can_manage").eq("company_id",companyId).eq("user_id",user.id);
     if (actorRole === "company_admin" && actorPermissions?.length && !actorPermissions.some(p => p.module_key === "team" && p.can_manage)) return NextResponse.json({ error: "Gestion de equipe non autorisee." }, { status: 403 });
-    const defaultModules = actorRole === "company_admin" ? MODULES.filter(module_key => module_key !== "appearance") : MODULES;
+    const defaultModules = actorRole === "company_admin" ? MODULES.filter(module_key => module_key !== "appearance" && module_key !== "team") : MODULES;
     const requestedBase = input.permissions.length ? input.permissions : defaultModules.map(module_key => ({ module_key, can_view: true, can_manage: false }));
     // Every newly created administrator must be able to manage their own agents.
     const requested = actorRole === "super_admin"
       ? [...requestedBase.filter(p => p.module_key !== "team"), { module_key: "team" as const, can_view: true, can_manage: true }]
       : requestedBase;
-    const allowedModules = new Set((actorPermissions?.length ? actorPermissions.filter(p => p.can_manage).map(p => p.module_key) : MODULES.filter(key => key !== "appearance")).filter(key => key !== "appearance"));
+    const allowedModules = new Set((actorPermissions?.length ? actorPermissions.filter(p => p.can_manage).map(p => p.module_key) : MODULES.filter(key => key !== "appearance")).filter(key => key !== "appearance" && key !== "team"));
     if (actorRole === "company_admin" && requested.some(p => p.module_key === "appearance" || !allowedModules.has(p.module_key))) return NextResponse.json({ error: "Vous pouvez déléguer uniquement vos modules autorisés, sans le contrôle de personnalisation du dashboard." }, { status: 403 });
     const service = adminClient();
     const { data: created, error: createError } = await service.auth.admin.createUser({
