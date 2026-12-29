@@ -41,7 +41,7 @@ export async function POST(request: Request) {
     if (!url || !serviceKey) return NextResponse.json({ error: "GPS provisioning is not configured on the server." }, { status: 503 });
     const admin = createAdminClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
     const { data, error } = await admin.from("gps_devices").insert({
-      company_id: companyId, imei: parsed.data.imei, provider: parsed.data.provider,
+      company_id: companyId, workspace_owner_id: user.id, imei: parsed.data.imei, provider: parsed.data.provider,
       protocol: parsed.data.protocol || null, ingestion_token_hash,
     }).select("id,imei,provider,protocol").single();
     if (error) {
