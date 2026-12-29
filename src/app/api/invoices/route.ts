@@ -22,7 +22,7 @@ export async function GET() {
       .select("id,invoice_number,customer_name,customer_email,description,amount,currency,status,issued_at,due_at,document_url")
       .eq("company_id", companyId).order("issued_at", { ascending: false });
     if (error) throw error;
-    return NextResponse.json({ invoices: data ?? [] });
+    const canManage = await hasModuleAccess(supabase,user.id,companyId,(await getCurrentCompany()).role,"invoices",true);\n    return NextResponse.json({ invoices: data ?? [], canManage });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Erreur serveur." }, { status: 500 });
   }
