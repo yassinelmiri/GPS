@@ -15,7 +15,7 @@ export default function Home(){
   <header className="bg-white border-b border-slate-100 sticky top-0 z-20"><div className="container h-20 flex items-center justify-between">
    <Link href="/" className="flex items-center gap-2 font-extrabold text-xl text-slate-900"><span className="bg-blue-600 text-white rounded-xl p-2"><Navigation size={20}/></span>FleetPilot</Link>
    <nav className="hidden md:flex gap-7 text-sm font-semibold text-slate-600"><a href="#fonctionnalites">Fonctionnalités</a><a href="#solution">Plateforme</a><a href="#tarifs">Tarifs</a><a href="#contact">Contact</a></nav>
-   <div className="flex gap-3"><Link href="/dashboard" className="hidden sm:inline-flex px-4 py-2.5 rounded-xl font-semibold text-slate-700">Connexion</Link><Link href="/dashboard" className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-xl text-sm font-bold">Demander une démo</Link></div>
+   <div className="flex gap-3"><Link href="/login" className="hidden sm:inline-flex px-4 py-2.5 rounded-xl font-semibold text-slate-700">Connexion</Link><Link href="/dashboard" className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-xl text-sm font-bold">Demander une démo</Link></div>
   </div></header>
   <section className="bg-[#0b1730] text-white overflow-hidden"><div className="container grid lg:grid-cols-2 gap-12 items-center py-20 lg:py-28">
    <div><div className="inline-flex items-center gap-2 rounded-full bg-blue-400/10 border border-blue-300/20 px-4 py-2 text-blue-200 text-sm mb-7"><span className="w-2 h-2 bg-emerald-400 rounded-full"/> Gestion de flotte nouvelle génération</div>
