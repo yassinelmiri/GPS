@@ -52,6 +52,9 @@ export async function POST(request: Request) {
     const actorAccess = adminClient();
     const { data: actorPermissions } = await actorAccess.from("module_permissions").select("module_key,can_manage").eq("company_id",companyId).eq("user_id",user.id);
     if (actorRole === "company_admin" && actorPermissions?.length && !actorPermissions.some(p => p.module_key === "team" && p.can_manage)) return NextResponse.json({ error: "Gestion de equipe non autorisee." }, { status: 403 });
+    const requested = input.permissions.length ? input.permissions : MODULES.map(module_key => ({ module_key, can_view: true, can_manage: false }));
+    const allowedModules = new Set((actorPermissions ?? []).filter(p => p.can_manage).map(p => p.module_key));
+    if (actorRole === "company_admin" && actorPermissions?.length && requested.some(p => !allowedModules.has(p.module_key))) return NextResponse.json({ error: "Vous ne pouvez deleguer que les modules que vous gerez." }, { status: 403 });
     if (actorRole === "company_admin" && input.role === "company_admin") return NextResponse.json({ error: "Un administrateur ne peut pas créer un autre administrateur." }, { status: 403 });
     const service = adminClient();
     const { data: invited, error: inviteError } = await service.auth.admin.inviteUserByEmail(input.email, {
@@ -67,7 +70,6 @@ export async function POST(request: Request) {
       { onConflict: "company_id,user_id" },
     );
     if (membershipError) throw membershipError;
-    const requested = input.permissions.length ? input.permissions : MODULES.map(module_key => ({ module_key, can_view: true, can_manage: false }));
     const rows = requested.map(p => ({ company_id: companyId, user_id: invitedUser.id, module_key: p.module_key, can_view: p.can_view, can_manage: p.can_manage && (actorRole === "super_admin" || p.can_view), granted_by: user.id }));
     const { error: permissionError } = await service.from("module_permissions").upsert(rows, { onConflict: "company_id,user_id,module_key" });
     if (permissionError) throw permissionError;
