@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -14,16 +15,8 @@ const positionSchema = z.object({
 });
 
 export async function POST(request: Request) {
-  const expectedSecret = process.env.GPS_INGESTION_SECRET;
-  const providedSecret = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
-  if (!expectedSecret || !providedSecret || providedSecret.length !== expectedSecret.length) {
-    return NextResponse.json({ error: "Unauthorized device." }, { status: 401 });
-  }
-  let valid = true;
-  for (let i = 0; i < expectedSecret.length; i++) {
-    if (expectedSecret.charCodeAt(i) !== providedSecret.charCodeAt(i)) valid = false;
-  }
-  if (!valid) return NextResponse.json({ error: "Unauthorized device." }, { status: 401 });
+  const token = request.headers.get("authorization")?.replace(/^Bearer\\s+/i, "");
+  if (!token || token.length < 32) return NextResponse.json({ error: "Unauthorized device." }, { status: 401 });
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -33,13 +26,20 @@ export async function POST(request: Request) {
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid GPS payload." }, { status: 400 });
 
   const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
+  const tokenHash = createHash("sha256").update(token).digest("hex");
   const { data: device, error: deviceError } = await admin
     .from("gps_devices")
-    .select("id,company_id,provider")
+    .select("id,company_id,ingestion_token_hash")
     .eq("imei", parsed.data.imei)
     .maybeSingle();
   if (deviceError) return NextResponse.json({ error: "Unable to validate GPS device." }, { status: 500 });
-  if (!device) return NextResponse.json({ error: "Unknown GPS device IMEI." }, { status: 404 });
+  if (!device?.ingestion_token_hash) return NextResponse.json({ error: "Unknown or unprovisioned GPS device." }, { status: 401 });
+
+  const expected = Buffer.from(device.ingestion_token_hash, "hex");
+  const received = Buffer.from(tokenHash, "hex");
+  if (expected.length !== received.length || !timingSafeEqual(expected, received)) {
+    return NextResponse.json({ error: "Unauthorized device." }, { status: 401 });
+  }
 
   const { data: vehicle, error: vehicleError } = await admin
     .from("vehicles")
