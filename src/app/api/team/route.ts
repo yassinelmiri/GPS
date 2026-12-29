@@ -29,7 +29,10 @@ export async function GET() {
     if (role === "company_admin") {
       const bootstrapService = adminClient();
       const { error: teamPermissionError } = await bootstrapService.from("module_permissions").upsert(
-        { company_id: companyId, user_id: user.id, module_key: "team", can_view: true, can_manage: true, granted_by: user.id, updated_at: new Date().toISOString() },
+        [
+          { company_id: companyId, user_id: user.id, module_key: "team", can_view: true, can_manage: true, granted_by: user.id, updated_at: new Date().toISOString() },
+          { company_id: companyId, user_id: user.id, module_key: "appearance", can_view: true, can_manage: true, granted_by: user.id, updated_at: new Date().toISOString() },
+        ],
         { onConflict: "company_id,user_id,module_key" },
       );
       if (teamPermissionError) throw teamPermissionError;
@@ -87,7 +90,7 @@ export async function POST(request: Request) {
     const requestedBase = input.permissions.length ? input.permissions : defaultModules.map(module_key => ({ module_key, can_view: true, can_manage: false }));
     // Every newly created administrator must be able to manage their own agents.
     const requested = actorRole === "super_admin"
-      ? [...requestedBase.filter(p => p.module_key !== "team"), { module_key: "team" as const, can_view: true, can_manage: true }]
+      ? [...requestedBase.filter(p => p.module_key !== "team" && p.module_key !== "appearance"), { module_key: "team" as const, can_view: true, can_manage: true }, { module_key: "appearance" as const, can_view: true, can_manage: true }]
       : requestedBase;
     const allowedModules = new Set((actorPermissions?.length ? actorPermissions.filter(p => p.can_manage).map(p => p.module_key) : MODULES.filter(key => key !== "appearance")).filter(key => key !== "appearance" && key !== "team"));
     if (actorRole === "company_admin" && requested.some(p => p.module_key === "appearance" || !allowedModules.has(p.module_key))) return NextResponse.json({ error: "Vous pouvez déléguer uniquement vos modules autorisés, sans le contrôle de personnalisation du dashboard." }, { status: 403 });
