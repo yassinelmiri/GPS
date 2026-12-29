@@ -1,0 +1,33 @@
+import { NextResponse } from "next/server";
+import { getCurrentCompany } from "@/lib/supabase/company";
+
+export async function GET() {
+  try {
+    const { supabase, user, companyId } = await getCurrentCompany();
+    if (!user) return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
+    if (!companyId) return NextResponse.json({ error: "Aucune entreprise associée." }, { status: 403 });
+    const today = new Date(); today.setHours(0,0,0,0);
+    const [vehicles, drivers, devices, alerts, maintenance, trips, positions] = await Promise.all([
+      supabase.from("vehicles").select("id,registration,make,model,status,created_at", { count: "exact" }).eq("company_id", companyId).order("created_at", { ascending: false }).limit(8),
+      supabase.from("drivers").select("id", { count: "exact", head: true }).eq("company_id", companyId),
+      supabase.from("gps_devices").select("id", { count: "exact", head: true }).eq("company_id", companyId),
+      supabase.from("alerts").select("id", { count: "exact", head: true }).eq("company_id", companyId).is("read_at", null),
+      supabase.from("maintenance_records").select("id", { count: "exact", head: true }).eq("company_id", companyId).is("completed_at", null),
+      supabase.from("trips").select("id", { count: "exact", head: true }).eq("company_id", companyId).gte("started_at", today.toISOString()),
+      supabase.from("gps_positions").select("id,vehicle_id,latitude,longitude,speed_kmh,recorded_at,vehicles(registration)").eq("company_id", companyId).eq("source", "live").order("recorded_at", { ascending: false }).limit(300),
+    ]);
+    for (const result of [vehicles, drivers, devices, alerts, maintenance, trips, positions]) if (result.error) throw result.error;
+    const latest = new Map<string, NonNullable<typeof positions.data>[number]>();
+    for (const position of positions.data ?? []) if (!latest.has(position.vehicle_id)) latest.set(position.vehicle_id, position);
+    const rows = vehicles.data ?? [];
+    return NextResponse.json({
+      metrics: { vehicles: vehicles.count ?? rows.length, drivers: drivers.count ?? 0, devices: devices.count ?? 0,
+        unreadAlerts: alerts.count ?? 0, pendingMaintenance: maintenance.count ?? 0, tripsToday: trips.count ?? 0,
+        moving: rows.filter(v => v.status === "moving").length, stopped: rows.filter(v => v.status === "stopped").length,
+        offline: rows.filter(v => v.status === "offline").length },
+      recentVehicles: rows, livePositions: Array.from(latest.values()),
+    });
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Erreur serveur." }, { status: 500 });
+  }
+}
