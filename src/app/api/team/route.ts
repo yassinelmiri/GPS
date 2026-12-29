@@ -32,7 +32,9 @@ export async function GET() {
     ]);
     if (memberError) throw memberError;
     if (permissionError) throw permissionError;
-    const visibleMembers = role === "company_admin" ? (memberRows ?? []).filter(m => m.user_id === user.id || m.manager_id === user.id) : (memberRows ?? []);
+    const visibleMembers = role === "company_admin"
+      ? (memberRows ?? []).filter(m => m.user_id === user.id || (m.role !== "company_admin" && m.manager_id === user.id))
+      : (memberRows ?? []).filter(m => m.user_id === user.id || m.role === "company_admin");
     const memberIds = visibleMembers.map(m => m.user_id);
     const visiblePermissions = (permissions ?? []).filter(p => memberIds.includes(p.user_id));
     const { data: profiles, error: profileError } = memberIds.length
@@ -41,8 +43,10 @@ export async function GET() {
     if (profileError) throw profileError;
     const profileById = new Map((profiles ?? []).map(p => [p.id,p]));
     const members = visibleMembers.map(m => ({ ...m, profiles: profileById.get(m.user_id) ?? null }));
-    const own = visiblePermissions.filter(p => p.user_id === user.id && p.can_manage).map(p => p.module_key);
-    const manageableModules = role === "super_admin" || !visiblePermissions.some(p => p.user_id === user.id) ? MODULES : own;
+    const ownRows = visiblePermissions.filter(p => p.user_id === user.id);
+    const own = ownRows.length ? ownRows.filter(p => p.can_manage).map(p => p.module_key) : MODULES.filter(key => key !== "appearance");
+    // Administrators can configure their workspace, but cannot delegate this control to agents.
+    const manageableModules = role === "super_admin" ? MODULES : own.filter(key => key !== "appearance");
     const canManageTeam = await hasModuleAccess(supabase,user.id,companyId,role,"team",true);
     return NextResponse.json({ members: members ?? [], permissions: visiblePermissions, modules: MODULES, actorRole: role, actorUserId: user.id, manageableModules, canManageTeam });
   } catch (error) {
@@ -59,13 +63,15 @@ export async function POST(request: Request) {
     const parsed = createSchema.safeParse(await request.json());
     if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Données invalides." }, { status: 400 });
     const input = parsed.data;
+    if (actorRole === "super_admin" && input.role !== "company_admin") return NextResponse.json({ error: "Le propriétaire crée uniquement des administrateurs. Chaque administrateur crée ses propres agents." }, { status: 403 });
+    if (actorRole === "company_admin" && input.role === "company_admin") return NextResponse.json({ error: "Un administrateur ne peut pas créer un autre administrateur." }, { status: 403 });
     const actorAccess = adminClient();
     const { data: actorPermissions } = await actorAccess.from("module_permissions").select("module_key,can_manage").eq("company_id",companyId).eq("user_id",user.id);
     if (actorRole === "company_admin" && actorPermissions?.length && !actorPermissions.some(p => p.module_key === "team" && p.can_manage)) return NextResponse.json({ error: "Gestion de equipe non autorisee." }, { status: 403 });
-    const requested = input.permissions.length ? input.permissions : MODULES.map(module_key => ({ module_key, can_view: true, can_manage: false }));
-    const allowedModules = new Set((actorPermissions ?? []).filter(p => p.can_manage).map(p => p.module_key));
-    if (actorRole === "company_admin" && actorPermissions?.length && requested.some(p => !allowedModules.has(p.module_key))) return NextResponse.json({ error: "Vous ne pouvez deleguer que les modules que vous gerez." }, { status: 403 });
-    if (actorRole === "company_admin" && input.role === "company_admin") return NextResponse.json({ error: "Un administrateur ne peut pas créer un autre administrateur." }, { status: 403 });
+    const defaultModules = actorRole === "company_admin" ? MODULES.filter(module_key => module_key !== "appearance") : MODULES;
+    const requested = input.permissions.length ? input.permissions : defaultModules.map(module_key => ({ module_key, can_view: true, can_manage: false }));
+    const allowedModules = new Set((actorPermissions?.length ? actorPermissions.filter(p => p.can_manage).map(p => p.module_key) : MODULES.filter(key => key !== "appearance")).filter(key => key !== "appearance"));
+    if (actorRole === "company_admin" && requested.some(p => p.module_key === "appearance" || !allowedModules.has(p.module_key))) return NextResponse.json({ error: "Vous pouvez déléguer uniquement vos modules autorisés, sans le contrôle de personnalisation du dashboard." }, { status: 403 });
     const service = adminClient();
     const { data: invited, error: inviteError } = await service.auth.admin.inviteUserByEmail(input.email, {
       data: { full_name: input.full_name, invited_by: user.id },
@@ -105,10 +111,11 @@ export async function PATCH(request: Request) {
     const { data: target, error: targetError } = await service.from("company_members").select("role,manager_id").eq("company_id", companyId).eq("user_id", parsed.data.user_id).maybeSingle();
     if (targetError) throw targetError;
     if (!target) return NextResponse.json({ error: "Membre introuvable." }, { status: 404 });
+    if (actorRole === "super_admin" && target.role !== "company_admin") return NextResponse.json({ error: "Le propriétaire gère les droits des administrateurs. Chaque administrateur gère les droits de ses agents." }, { status: 403 });
     if (actorRole === "company_admin" && (target.role === "company_admin" || target.manager_id !== user.id)) return NextResponse.json({ error: "Vous ne pouvez pas gérer les droits d'un autre administrateur." }, { status: 403 });
     const { data: ownPermissions } = await service.from("module_permissions").select("module_key,can_manage").eq("company_id", companyId).eq("user_id", user.id);
     const allowed = new Set((ownPermissions ?? []).filter(p => p.can_manage).map(p => p.module_key));
-    if (actorRole === "company_admin" && ownPermissions?.length && parsed.data.permissions.some(p => !allowed.has(p.module_key))) return NextResponse.json({ error: "Délégation supérieure à vos propres droits." }, { status: 403 });
+    if (actorRole === "company_admin" && parsed.data.permissions.some(p => p.module_key === "appearance" || (ownPermissions?.length && !allowed.has(p.module_key)))) return NextResponse.json({ error: "Délégation supérieure à vos propres droits ou module réservé à l’administrateur." }, { status: 403 });
     const rows = parsed.data.permissions.map(p => ({ company_id: companyId, user_id: parsed.data.user_id, module_key: p.module_key, can_view: p.can_view, can_manage: p.can_manage && p.can_view, granted_by: user.id, updated_at: new Date().toISOString() }));
     const { error } = await service.from("module_permissions").upsert(rows, { onConflict: "company_id,user_id,module_key" });
     if (error) throw error;
