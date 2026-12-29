@@ -9,6 +9,7 @@ const permissionSchema = z.object({ module_key: z.enum(MODULES), can_view: z.boo
 const createSchema = z.object({
   email: z.string().trim().email().max(254),
   full_name: z.string().trim().min(2).max(100),
+  password: z.string().min(8, "Le mot de passe doit contenir au moins 8 caractères.").max(72),
   role: z.enum(["company_admin","fleet_manager","dispatcher","driver"]),
   permissions: z.array(permissionSchema).max(MODULES.length).default([]),
 });
@@ -73,23 +74,26 @@ export async function POST(request: Request) {
     const allowedModules = new Set((actorPermissions?.length ? actorPermissions.filter(p => p.can_manage).map(p => p.module_key) : MODULES.filter(key => key !== "appearance")).filter(key => key !== "appearance"));
     if (actorRole === "company_admin" && requested.some(p => p.module_key === "appearance" || !allowedModules.has(p.module_key))) return NextResponse.json({ error: "Vous pouvez déléguer uniquement vos modules autorisés, sans le contrôle de personnalisation du dashboard." }, { status: 403 });
     const service = adminClient();
-    const { data: invited, error: inviteError } = await service.auth.admin.inviteUserByEmail(input.email, {
-      data: { full_name: input.full_name, invited_by: user.id },
+    const { data: created, error: createError } = await service.auth.admin.createUser({
+      email: input.email,
+      password: input.password,
+      email_confirm: true,
+      user_metadata: { full_name: input.full_name, created_by: user.id, account_role: input.role },
     });
-    if (inviteError) throw inviteError;
-    const invitedUser = invited.user;
-    if (!invitedUser) throw new Error("L'invitation n'a pas retourné d'utilisateur.");
-    const { error: profileError } = await service.from("profiles").upsert({ id: invitedUser.id, full_name: input.full_name });
+    if (createError) throw createError;
+    const createdUser = created.user;
+    if (!createdUser) throw new Error("La création du compte n'a pas retourné d'utilisateur.");
+    const { error: profileError } = await service.from("profiles").upsert({ id: createdUser.id, full_name: input.full_name });
     if (profileError) throw profileError;
     const { error: membershipError } = await service.from("company_members").upsert(
-      { company_id: companyId, user_id: invitedUser.id, role: input.role, manager_id: user.id },
+      { company_id: companyId, user_id: createdUser.id, role: input.role, manager_id: user.id },
       { onConflict: "company_id,user_id" },
     );
     if (membershipError) throw membershipError;
-    const rows = requested.map(p => ({ company_id: companyId, user_id: invitedUser.id, module_key: p.module_key, can_view: p.can_view, can_manage: p.can_manage && (actorRole === "super_admin" || p.can_view), granted_by: user.id }));
+    const rows = requested.map(p => ({ company_id: companyId, user_id: createdUser.id, module_key: p.module_key, can_view: p.can_view, can_manage: p.can_manage && (actorRole === "super_admin" || p.can_view), granted_by: user.id }));
     const { error: permissionError } = await service.from("module_permissions").upsert(rows, { onConflict: "company_id,user_id,module_key" });
     if (permissionError) throw permissionError;
-    return NextResponse.json({ success: true, user_id: invitedUser.id, message: "Invitation envoyée." }, { status: 201 });
+    return NextResponse.json({ success: true, user_id: createdUser.id, message: "Compte créé avec succès. L’utilisateur peut se connecter immédiatement." }, { status: 201 });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Impossible de créer le membre." }, { status: 500 });
   }
