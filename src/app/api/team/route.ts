@@ -43,7 +43,7 @@ export async function GET() {
     const members = visibleMembers.map(m => ({ ...m, profiles: profileById.get(m.user_id) ?? null }));
     const own = visiblePermissions.filter(p => p.user_id === user.id && p.can_manage).map(p => p.module_key);
     const manageableModules = role === "super_admin" || !visiblePermissions.some(p => p.user_id === user.id) ? MODULES : own;
-    return NextResponse.json({ members: members ?? [], permissions: visiblePermissions, modules: MODULES, actorRole: role, manageableModules });
+    return NextResponse.json({ members: members ?? [], permissions: visiblePermissions, modules: MODULES, actorRole: role, actorUserId: user.id, manageableModules });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Erreur serveur." }, { status: 500 });
   }
