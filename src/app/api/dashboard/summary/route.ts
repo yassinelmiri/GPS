@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { getCurrentCompany } from "@/lib/supabase/company";
 
 export async function GET() {
@@ -7,8 +8,15 @@ export async function GET() {
     if (!user) return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
     if (!companyId) return NextResponse.json({ error: "Aucune entreprise associée." }, { status: 403 });
     const today = new Date(); today.setHours(0,0,0,0);
+    const { data: membership, error: membershipError } = await supabase.from("company_members").select("manager_id").eq("company_id",companyId).eq("user_id",user.id).maybeSingle();
+    if (membershipError) throw membershipError;
+    const brandingUserId = role === "super_admin" || role === "company_admin" ? user.id : (membership?.manager_id ?? user.id);
+    const serviceUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!serviceUrl || !serviceKey) throw new Error("Configuration Supabase Admin manquante.");
+    const service = createSupabaseClient(serviceUrl,serviceKey,{auth:{autoRefreshToken:false,persistSession:false}});
     const [company, vehicles, drivers, devices, alerts, maintenance, trips, positions] = await Promise.all([
-      supabase.from("companies").select("dashboard_title,dashboard_color").eq("id", companyId).single(),
+      service.from("user_branding").select("dashboard_title,dashboard_color,logo_url").eq("company_id",companyId).eq("user_id",brandingUserId).maybeSingle(),
       supabase.from("vehicles").select("id,registration,make,model,status,created_at", { count: "exact" }).eq("company_id", companyId).order("created_at", { ascending: false }).limit(8),
       supabase.from("drivers").select("id", { count: "exact", head: true }).eq("company_id", companyId),
       supabase.from("gps_devices").select("id", { count: "exact", head: true }).eq("company_id", companyId),
@@ -26,7 +34,7 @@ export async function GET() {
     for (const position of positions.data ?? []) if (!latest.has(position.vehicle_id)) latest.set(position.vehicle_id, position);
     const rows = vehicles.data ?? [];
     return NextResponse.json({
-      branding: company.data,
+      branding: company.data ?? { dashboard_title: "TRAKSYLA", dashboard_color: "#dc2626", logo_url: null },
       actorRole: role,
       accessModules,
       metrics: { vehicles: vehicles.count ?? rows.length, drivers: drivers.count ?? 0, devices: devices.count ?? 0,
