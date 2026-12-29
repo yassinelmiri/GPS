@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { MapContainer, TileLayer, CircleMarker, Circle, Popup, useMap } from "react-leaflet";
+import { MapContainer, TileLayer, CircleMarker, Circle, Popup, Polyline, useMap } from "react-leaflet";
 import type { LatLngExpression } from "leaflet";
 import "leaflet/dist/leaflet.css";
 
@@ -41,7 +41,7 @@ function FitPositions({ positions, geofences }: { positions: LivePosition[]; geo
   return null;
 }
 
-export default function LiveMap({ positions, geofences = [], selectedVehicleId, onSelectVehicle }: { positions: LivePosition[]; geofences?: LiveGeofence[]; selectedVehicleId?: string | null; onSelectVehicle?: (position: LivePosition) => void }) {
+export default function LiveMap({ positions, geofences = [], selectedVehicleId, onSelectVehicle, historyPositions = [] }: { positions: LivePosition[]; geofences?: LiveGeofence[]; selectedVehicleId?: string | null; onSelectVehicle?: (position: LivePosition) => void; historyPositions?: LivePosition[] }) {
   const center: LatLngExpression = positions.length
     ? [positions[0].latitude, positions[0].longitude]
     : geofences.length
@@ -54,6 +54,7 @@ export default function LiveMap({ positions, geofences = [], selectedVehicleId, 
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
       <FitPositions positions={positions} geofences={geofences} />
+      {historyPositions.length > 1 && <Polyline positions={historyPositions.map(point => [point.latitude, point.longitude] as [number, number])} pathOptions={{ color: "#f59e0b", weight: 5, opacity: 0.85 }} /> }
       {geofences.filter((g) => g.shape?.type === "circle").map((geofence) => (
         <Circle key={geofence.id}
           center={[geofence.shape.center.latitude, geofence.shape.center.longitude]}
