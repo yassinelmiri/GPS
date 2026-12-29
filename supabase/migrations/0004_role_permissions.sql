@@ -66,3 +66,8 @@ create policy "admins update company devices" on public.gps_devices
 create policy "admins delete company devices" on public.gps_devices
   for delete to authenticated
   using (private.has_company_role(company_id, array['super_admin','company_admin']));
+
+-- Do not expose device credential hashes through the Data API.
+revoke select on public.gps_devices from anon, authenticated;
+grant select (id, company_id, imei, provider, protocol, last_seen_at, created_at)
+  on public.gps_devices to authenticated;
