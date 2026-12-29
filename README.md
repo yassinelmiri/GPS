@@ -43,6 +43,7 @@ Appliquer dans l'ordre les fichiers du dossier `supabase/migrations` :
 4. `0004_role_permissions.sql`
 5. `0005_hierarchical_access_billing_branding.sql`
 6. `0006_enforce_module_permissions.sql`
+7. `0007_team_reporting_hierarchy.sql`
 
 Le compte administrateur initial doit être créé via Supabase Admin API avec :
 
