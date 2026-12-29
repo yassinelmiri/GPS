@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
+import ConfirmDialog from "@/components/ui/confirm-dialog";
 import { ArrowLeft, Palette, Save, LoaderCircle, Eye, Pencil, Plus, Trash2, X, RotateCcw } from "lucide-react";
 
 const colors = ["#dc2626", "#2563eb", "#0f766e", "#7c3aed", "#c2410c", "#be123c", "#334155", "#0891b2", "#15803d"];
@@ -17,6 +18,7 @@ export default function AppearancePage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -66,7 +68,6 @@ export default function AppearancePage() {
   }
 
   async function removeBranding() {
-    if (!window.confirm("Supprimer votre identité personnalisée et revenir au style par défaut ?")) return;
     setDeleting(true); setError(""); setSuccess("");
     try {
       const r = await fetch("/api/dashboard/appearance", { method: "DELETE" });
@@ -75,6 +76,7 @@ export default function AppearancePage() {
       apply(d.settings, false);
       window.dispatchEvent(new CustomEvent("fleet-branding-updated", { detail: d.settings }));
       setModalOpen(false);
+      setConfirmDelete(false);
       setSuccess("L’identité personnalisée a été supprimée. Le style par défaut est rétabli.");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Suppression impossible.");
@@ -106,7 +108,7 @@ export default function AppearancePage() {
                 {isCustomized ? <Pencil size={16}/> : <Plus size={16}/>}
                 {isCustomized ? "Modifier l’identité" : "Ajouter une identité"}
               </button>
-              {isCustomized && <button onClick={()=>void removeBranding()} disabled={deleting || loading} className="inline-flex items-center gap-2 rounded-xl border border-red-200 px-4 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"><Trash2 size={16}/>Supprimer</button>}
+              {isCustomized && <button onClick={()=>setConfirmDelete(true)} disabled={deleting || loading} className="inline-flex items-center gap-2 rounded-xl border border-red-200 px-4 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"><Trash2 size={16}/>Supprimer</button>}
             </div>
           </div>
 
@@ -141,6 +143,7 @@ export default function AppearancePage() {
         </section>
       </div>
 
+      <ConfirmDialog open={confirmDelete} title="Supprimer l’identité personnalisée ?" description="Le logo et les couleurs personnalisés seront supprimés et le style par défaut sera rétabli." busy={deleting} onCancel={()=>setConfirmDelete(false)} onConfirm={()=>void removeBranding()}/>
       {modalOpen && <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-slate-950/60 p-3 backdrop-blur-sm" onMouseDown={e=>{if(e.target===e.currentTarget)setModalOpen(false);}}>
         <section role="dialog" aria-modal="true" aria-labelledby="branding-modal-title" className="my-auto w-full max-w-xl overflow-hidden rounded-3xl bg-white shadow-2xl">
           <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">

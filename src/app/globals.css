@@ -66,3 +66,25 @@ input, select, textarea { color-scheme: dark; }
 .fleet-shell [class*="shadow-sm"], .fleet-shell [class*="shadow-md"] { box-shadow: 0 10px 28px rgba(0,0,0,.2); }
 
 @media (max-width: 1023px) { .fleet-topbar { height: 68px; } }
+
+
+/* Shared dashboard modal */
+.fleet-modal-overlay {
+  position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center;
+  padding: 16px; background: rgba(3, 3, 8, .72); backdrop-filter: blur(8px);
+  animation: fleet-modal-fade .16s ease-out;
+}
+.fleet-modal-panel {
+  width: 100%; max-height: 90vh; overflow: hidden; border: 1px solid #3a303c; border-radius: 22px;
+  background: #17151c; color: #f5f2f5; box-shadow: 0 28px 90px rgba(0,0,0,.55);
+  animation: fleet-modal-rise .2s ease-out;
+}
+.fleet-modal-panel input, .fleet-modal-panel select, .fleet-modal-panel textarea {
+  color-scheme: dark;
+}
+@keyframes fleet-modal-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fleet-modal-rise { from { opacity: 0; transform: translateY(12px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@media (max-width: 640px) {
+  .fleet-modal-overlay { align-items: flex-end; padding: 8px; }
+  .fleet-modal-panel { max-height: 94vh; border-radius: 22px 22px 14px 14px; }
+}
