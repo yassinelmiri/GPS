@@ -27,21 +27,21 @@ export async function GET() {
     if (!companyId || !["super_admin","company_admin"].includes(role ?? "")) return NextResponse.json({ error: "Accès réservé aux administrateurs." }, { status: 403 });
     if (!(await hasModuleAccess(supabase,user.id,companyId,role,"team",false))) return NextResponse.json({ error: "Module Equipe non autorise." }, { status: 403 });
     const [{ data: memberRows, error: memberError }, { data: permissions, error: permissionError }] = await Promise.all([
-      supabase.from("company_members").select("user_id,role,created_at").eq("company_id", companyId).order("created_at", { ascending: true }),
+      supabase.from("company_members").select("user_id,role,manager_id,created_at").eq("company_id", companyId).order("created_at", { ascending: true }),
       supabase.from("module_permissions").select("user_id,module_key,can_view,can_manage").eq("company_id", companyId),
     ]);
     if (memberError) throw memberError;
     if (permissionError) throw permissionError;
-    const memberIds = (memberRows ?? []).map(m => m.user_id);
+    const visibleMembers = role === "company_admin" ? (memberRows ?? []).filter(m => m.user_id === user.id || m.manager_id === user.id) : (memberRows ?? []);\n    const memberIds = visibleMembers.map(m => m.user_id);\n    const visiblePermissions = (permissions ?? []).filter(p => memberIds.includes(p.user_id));
     const { data: profiles, error: profileError } = memberIds.length
       ? await supabase.from("profiles").select("id,full_name,phone").in("id", memberIds)
       : { data: [], error: null };
     if (profileError) throw profileError;
     const profileById = new Map((profiles ?? []).map(p => [p.id,p]));
-    const members = (memberRows ?? []).map(m => ({ ...m, profiles: profileById.get(m.user_id) ?? null }));
-    const own = (permissions ?? []).filter(p => p.user_id === user.id && p.can_manage).map(p => p.module_key);
-    const manageableModules = role === "super_admin" || !(permissions ?? []).some(p => p.user_id === user.id) ? MODULES : own;
-    return NextResponse.json({ members: members ?? [], permissions: permissions ?? [], modules: MODULES, actorRole: role, manageableModules });
+    const members = visibleMembers.map(m => ({ ...m, profiles: profileById.get(m.user_id) ?? null }));
+    const own = visiblePermissions.filter(p => p.user_id === user.id && p.can_manage).map(p => p.module_key);
+    const manageableModules = role === "super_admin" || !visiblePermissions.some(p => p.user_id === user.id) ? MODULES : own;
+    return NextResponse.json({ members: members ?? [], permissions: visiblePermissions, modules: MODULES, actorRole: role, manageableModules });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Erreur serveur." }, { status: 500 });
   }
@@ -73,7 +73,7 @@ export async function POST(request: Request) {
     const { error: profileError } = await service.from("profiles").upsert({ id: invitedUser.id, full_name: input.full_name });
     if (profileError) throw profileError;
     const { error: membershipError } = await service.from("company_members").upsert(
-      { company_id: companyId, user_id: invitedUser.id, role: input.role },
+      { company_id: companyId, user_id: invitedUser.id, role: input.role, manager_id: user.id },
       { onConflict: "company_id,user_id" },
     );
     if (membershipError) throw membershipError;
@@ -99,10 +99,10 @@ export async function PATCH(request: Request) {
     const service = adminClient();
     const { data: actorTeamPermission } = await service.from("module_permissions").select("module_key,can_manage").eq("company_id",companyId).eq("user_id",user.id);
     if (actorRole === "company_admin" && actorTeamPermission?.length && !actorTeamPermission.some(p => p.module_key === "team" && p.can_manage)) return NextResponse.json({ error: "Gestion de equipe non autorisee." }, { status: 403 });
-    const { data: target, error: targetError } = await service.from("company_members").select("role").eq("company_id", companyId).eq("user_id", parsed.data.user_id).maybeSingle();
+    const { data: target, error: targetError } = await service.from("company_members").select("role,manager_id").eq("company_id", companyId).eq("user_id", parsed.data.user_id).maybeSingle();
     if (targetError) throw targetError;
     if (!target) return NextResponse.json({ error: "Membre introuvable." }, { status: 404 });
-    if (actorRole === "company_admin" && target.role === "company_admin") return NextResponse.json({ error: "Vous ne pouvez pas gérer les droits d'un autre administrateur." }, { status: 403 });
+    if (actorRole === "company_admin" && (target.role === "company_admin" || target.manager_id !== user.id)) return NextResponse.json({ error: "Vous ne pouvez pas gérer les droits d'un autre administrateur." }, { status: 403 });
     const { data: ownPermissions } = await service.from("module_permissions").select("module_key,can_manage").eq("company_id", companyId).eq("user_id", user.id);
     const allowed = new Set((ownPermissions ?? []).filter(p => p.can_manage).map(p => p.module_key));
     if (actorRole === "company_admin" && ownPermissions?.length && parsed.data.permissions.some(p => !allowed.has(p.module_key))) return NextResponse.json({ error: "Délégation supérieure à vos propres droits." }, { status: 403 });
