@@ -147,3 +147,8 @@ create policy "team module manage permissions" on public.module_permissions
   for all to authenticated
   using (private.has_module_access(company_id,'team',true))
   with check (private.has_module_access(company_id,'team',true));
+
+-- Trip history points follow the same delegated access as the Trips module.
+drop policy if exists "members access trip points" on public.trip_points;
+create policy "trips module read points" on public.trip_points for select to authenticated
+  using (private.has_module_access(company_id,'trips',false));
