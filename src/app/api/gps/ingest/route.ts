@@ -148,6 +148,20 @@ export async function POST(request: Request) {
   const { error: updateError } = await admin.from("vehicles").update(vehicleUpdate).eq("id", vehicle.id).eq("company_id", device.company_id);
   if (updateError) return NextResponse.json({ error: "Position saved, but vehicle status update failed." }, { status: 500 });
 
+  const { data: activeTrip, error: activeTripError } = await admin.from("trips").select("id,distance_km").eq("company_id", device.company_id).eq("vehicle_id", vehicle.id).is("ended_at", null).order("started_at", { ascending: false }).limit(1).maybeSingle();
+  if (activeTripError) return NextResponse.json({ error: "Unable to read active trip." }, { status: 500 });
+  if (parsed.data.speed_kmh >= 5 && !activeTrip) {
+    const { error: startTripError } = await admin.from("trips").insert({ company_id: device.company_id, workspace_owner_id: device.workspace_owner_id, vehicle_id: vehicle.id, started_at: recordedAt, distance_km: 0 });
+    if (startTripError) return NextResponse.json({ error: "Unable to start automatic trip." }, { status: 500 });
+  } else if (parsed.data.speed_kmh >= 5 && activeTrip) {
+    const deltaKm = previous ? distanceMeters(previous.latitude, previous.longitude, parsed.data.latitude, parsed.data.longitude) / 1000 : 0;
+    const { error: distanceError } = await admin.from("trips").update({ distance_km: Number(activeTrip.distance_km ?? 0) + deltaKm }).eq("id", activeTrip.id).eq("company_id", device.company_id);
+    if (distanceError) return NextResponse.json({ error: "Unable to update automatic trip distance." }, { status: 500 });
+  } else if (parsed.data.speed_kmh <= 3 && activeTrip) {
+    const { error: endTripError } = await admin.from("trips").update({ ended_at: recordedAt }).eq("id", activeTrip.id).eq("company_id", device.company_id);
+    if (endTripError) return NextResponse.json({ error: "Unable to finish automatic trip." }, { status: 500 });
+  }
+
   const drivingEvents = [
     parsed.data.harsh_acceleration ? ["harsh_acceleration", "Accélération brusque détectée."] : null,
     parsed.data.harsh_braking ? ["harsh_braking", "Freinage brusque détecté."] : null,
