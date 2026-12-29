@@ -9,7 +9,7 @@ import ConfirmDialog from "@/components/ui/confirm-dialog";
 const modules = [
   ["dashboard","Tableau de bord"],["vehicles","Véhicules"],["map","Carte GPS"],["gps_devices","Appareils GPS"],
   ["trips","Trajets"],["drivers","Conducteurs"],["alerts","Alertes"],["maintenance","Maintenance"],
-  ["geofences","Zones GPS"],["reports","Rapports"],["team","Équipe"],["invoices","Factures"],["appearance","Personnalisation"],
+  ["geofences","Zones GPS"],["reports","Rapports"],["fuel","Carburant"],["team","Équipe"],["invoices","Factures"],["appearance","Personnalisation"],
 ] as const;
 type Permission = { module_key: string; can_view: boolean; can_manage: boolean };
 type Member = { user_id: string; role: string; email: string; created_at: string; profiles: { full_name: string | null; phone: string | null } | null };
