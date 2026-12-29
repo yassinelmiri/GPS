@@ -88,3 +88,9 @@ input, select, textarea { color-scheme: dark; }
   .fleet-modal-overlay { align-items: flex-end; padding: 8px; }
   .fleet-modal-panel { max-height: 94vh; border-radius: 22px 22px 14px 14px; }
 }
+
+
+/* Public landing page always uses a clean light theme, independently from the dark app workspace. */
+.landing-page { min-height: 100vh; background: #fff; color: #0f172a; }
+.landing-page .panel { background: #fff; border-color: #e2e8f0; box-shadow: 0 12px 35px rgba(15,23,42,.07); }
+.landing-page .panel:hover { border-color: #fecaca; }
