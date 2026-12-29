@@ -15,7 +15,7 @@ const positionSchema = z.object({
 });
 
 export async function POST(request: Request) {
-  const token = request.headers.get("authorization")?.replace(/^Bearer\\s+/i, "");
+  const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
   if (!token || token.length < 32) return NextResponse.json({ error: "Unauthorized device." }, { status: 401 });
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
