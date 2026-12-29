@@ -9,6 +9,7 @@ const colors = ["#dc2626", "#2563eb", "#0f766e", "#7c3aed", "#c2410c", "#be123c"
 export default function AppearancePage() {
   const [title, setTitle] = useState("TRAKSYLA");
   const [color, setColor] = useState("#dc2626");
+  const [logoUrl, setLogoUrl] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -21,6 +22,7 @@ export default function AppearancePage() {
         if (!r.ok) throw new Error(d.error);
         setTitle(d.settings.dashboard_title || "TRAKSYLA");
         setColor(d.settings.dashboard_color || "#dc2626");
+        setLogoUrl(d.settings.logo_url || "");
       })
       .catch((e) => setError(e instanceof Error ? e.message : "Erreur de chargement."))
       .finally(() => setLoading(false));
@@ -32,14 +34,15 @@ export default function AppearancePage() {
     try {
       const r = await fetch("/api/dashboard/appearance", {
         method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ dashboard_title: title, dashboard_color: color }),
+        body: JSON.stringify({ dashboard_title: title, dashboard_color: color, logo_url: logoUrl.trim() || null }),
       });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error);
       setTitle(d.settings.dashboard_title);
       setColor(d.settings.dashboard_color);
+      setLogoUrl(d.settings.logo_url || "");
       window.dispatchEvent(new CustomEvent("fleet-branding-updated", { detail: d.settings }));
-      setSuccess("Titre et couleur appliqués à tout le dashboard.");
+      setSuccess("Votre identité visuelle personnelle a été enregistrée. Les agents rattachés à votre compte la verront aussi.");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Erreur.");
     } finally {
@@ -64,6 +67,10 @@ export default function AppearancePage() {
             <label className="block text-sm font-semibold">Titre du dashboard
               <input disabled={loading} required minLength={2} maxLength={70} value={title} onChange={e => setTitle(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 p-3 font-normal" placeholder="Ex. TRAKSYLA"/>
             </label>
+            <label className="block text-sm font-semibold">URL du logo
+              <input disabled={loading} type="url" value={logoUrl} onChange={e => setLogoUrl(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 p-3 font-normal" placeholder="https://.../mon-logo.png"/>
+              <span className="mt-1 block text-xs font-normal text-slate-400">Ajoutez le lien public de votre logo (PNG, JPG ou SVG).</span>
+            </label>
             <div>
               <p className="mb-2 text-sm font-semibold">Couleur principale</p>
               <div className="flex flex-wrap gap-3">{colors.map(c => <button key={c} type="button" aria-label={"Choisir " + c} aria-pressed={color.toLowerCase() === c} onClick={() => setColor(c)} className={"h-9 w-9 rounded-full border-4 " + (color.toLowerCase() === c ? "border-white ring-2 ring-offset-2 ring-offset-[#141319]" : "border-white/20")} style={{ backgroundColor: c }}/>)}</div>
@@ -79,7 +86,7 @@ export default function AppearancePage() {
             <div className="mb-4 flex items-center gap-2"><Eye className="text-slate-500"/><h2 className="font-extrabold">Aperçu du logo et du dashboard</h2></div>
             <div className="overflow-hidden rounded-xl border border-slate-200">
               <div className="flex items-center gap-3 p-4 text-white" style={{ backgroundColor: color }}>
-                <span className="rounded-xl bg-white/20 p-2"><Palette size={20}/></span>
+                {logoUrl ? <img src={logoUrl} alt="Logo" className="h-11 w-11 rounded-xl bg-white object-contain p-1"/> : <span className="rounded-xl bg-white/20 p-2"><Palette size={20}/></span>}
                 <span><strong className="block truncate font-black">{title || "TRAKSYLA"}</strong><small className="text-[10px] font-bold tracking-[.2em]">FLEET MANAGEMENT</small></span>
               </div>
               <div className="bg-slate-50 p-5">
