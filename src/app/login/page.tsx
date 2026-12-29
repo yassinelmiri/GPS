@@ -1,0 +1,11 @@
+"use client";
+import {FormEvent,useState} from "react";
+import Link from "next/link";
+import {useRouter} from "next/navigation";
+import {createClient} from "@/lib/supabase/client";
+export default function LoginPage(){
+ const [email,setEmail]=useState(""); const [password,setPassword]=useState(""); const [busy,setBusy]=useState(false); const [error,setError]=useState("");
+ const router=useRouter();
+ async function submit(e:FormEvent){e.preventDefault();setBusy(true);setError("");try{const supabase=createClient();const {error}=await supabase.auth.signInWithPassword({email,password});if(error)throw error;router.push("/dashboard");router.refresh();}catch(err){setError(err instanceof Error?err.message:"Connexion impossible");}finally{setBusy(false);}}
+ return <main className="min-h-screen grid place-items-center px-5 bg-slate-100"><section className="panel w-full max-w-md p-8"><Link href="/" className="font-extrabold text-2xl text-slate-900">FleetPilot</Link><h1 className="text-2xl font-extrabold mt-8">Connexion</h1><p className="text-sm text-slate-500 mt-2">Accédez à votre espace de gestion de flotte.</p><form onSubmit={submit} className="space-y-4 mt-7"><label className="block text-sm font-semibold">Adresse e-mail<input required type="email" value={email} onChange={e=>setEmail(e.target.value)} className="w-full border border-slate-200 rounded-xl p-3 mt-2 outline-blue-500" autoComplete="email"/></label><label className="block text-sm font-semibold">Mot de passe<input required type="password" value={password} onChange={e=>setPassword(e.target.value)} className="w-full border border-slate-200 rounded-xl p-3 mt-2 outline-blue-500" autoComplete="current-password"/></label>{error&&<p role="alert" className="text-sm text-red-600">{error}</p>}<button disabled={busy} className="w-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-xl py-3 font-bold">{busy?"Connexion…":"Se connecter"}</button></form><p className="text-xs text-slate-500 mt-5">La connexion nécessite une configuration Supabase valide.</p><Link href="/" className="block text-center text-sm text-blue-600 mt-5">Retour à l'accueil</Link></section></main>;
+}
