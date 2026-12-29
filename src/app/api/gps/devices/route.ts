@@ -1,4 +1,5 @@
 import { randomBytes, createHash } from "node:crypto";
+import { createClient as createAdminClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentCompany } from "@/lib/supabase/company";
@@ -35,7 +36,11 @@ export async function POST(request: Request) {
     if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Données invalides." }, { status: 400 });
     const rawToken = randomBytes(32).toString("hex");
     const ingestion_token_hash = createHash("sha256").update(rawToken).digest("hex");
-    const { data, error } = await supabase.from("gps_devices").insert({
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!url || !serviceKey) return NextResponse.json({ error: "GPS provisioning is not configured on the server." }, { status: 503 });
+    const admin = createAdminClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
+    const { data, error } = await admin.from("gps_devices").insert({
       company_id: companyId, imei: parsed.data.imei, provider: parsed.data.provider,
       protocol: parsed.data.protocol || null, ingestion_token_hash,
     }).select("id,imei,provider,protocol").single();
