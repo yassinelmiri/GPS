@@ -26,12 +26,19 @@ export async function GET() {
     if (!user) return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
     if (!companyId || !["super_admin","company_admin"].includes(role ?? "")) return NextResponse.json({ error: "Accès réservé aux administrateurs." }, { status: 403 });
     if (!(await hasModuleAccess(supabase,user.id,companyId,role,"team",false))) return NextResponse.json({ error: "Module Equipe non autorise." }, { status: 403 });
-    const [{ data: members, error: memberError }, { data: permissions, error: permissionError }] = await Promise.all([
-      supabase.from("company_members").select("user_id,role,created_at,profiles(full_name,phone)").eq("company_id", companyId).order("created_at", { ascending: true }),
+    const [{ data: memberRows, error: memberError }, { data: permissions, error: permissionError }] = await Promise.all([
+      supabase.from("company_members").select("user_id,role,created_at").eq("company_id", companyId).order("created_at", { ascending: true }),
       supabase.from("module_permissions").select("user_id,module_key,can_view,can_manage").eq("company_id", companyId),
     ]);
     if (memberError) throw memberError;
     if (permissionError) throw permissionError;
+    const memberIds = (memberRows ?? []).map(m => m.user_id);
+    const { data: profiles, error: profileError } = memberIds.length
+      ? await supabase.from("profiles").select("id,full_name,phone").in("id", memberIds)
+      : { data: [], error: null };
+    if (profileError) throw profileError;
+    const profileById = new Map((profiles ?? []).map(p => [p.id,p]));
+    const members = (memberRows ?? []).map(m => ({ ...m, profiles: profileById.get(m.user_id) ?? null }));
     const own = (permissions ?? []).filter(p => p.user_id === user.id && p.can_manage).map(p => p.module_key);
     const manageableModules = role === "super_admin" || !(permissions ?? []).some(p => p.user_id === user.id) ? MODULES : own;
     return NextResponse.json({ members: members ?? [], permissions: permissions ?? [], modules: MODULES, actorRole: role, manageableModules });
