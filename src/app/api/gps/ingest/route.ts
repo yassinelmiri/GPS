@@ -152,6 +152,7 @@ export async function POST(request: Request) {
     parsed.data.harsh_acceleration ? ["harsh_acceleration", "Accélération brusque détectée."] : null,
     parsed.data.harsh_braking ? ["harsh_braking", "Freinage brusque détecté."] : null,
     parsed.data.harsh_cornering ? ["harsh_cornering", "Virage brusque détecté."] : null,
+    parsed.data.engine_on === false && parsed.data.speed_kmh > 3 ? ["engine_off_movement", "Mouvement détecté alors que le moteur est déclaré éteint (alerte antivol)."] : null,
     parsed.data.speed_kmh > 130 ? ["overspeed", "Vitesse élevée détectée : " + Math.round(parsed.data.speed_kmh) + " km/h."] : null,
   ].filter((event): event is [string, string] => event !== null);
   if (drivingEvents.length) {
