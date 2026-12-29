@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import {
-  Activity, Bell, CarFront, FileSpreadsheet, Gauge, MapPinned, Menu, LogOut,
+  Activity, Bell, CarFront, FileSpreadsheet, Gauge, MapPinned, Menu, LogOut, Fuel,
   RadioTower, Route, Settings2, ShieldCheck, Users, Wrench, X
 } from "lucide-react";
 
@@ -20,6 +20,7 @@ const items = [
   { label: "Appareils GPS", href: "/dashboard/gps-devices", key: "gps_devices", icon: RadioTower },
   { label: "Trajets", href: "/dashboard/trips", key: "trips", icon: Route },
   { label: "Conducteurs", href: "/dashboard/drivers", key: "drivers", icon: Users },
+  { label: "Carburant", href: "/dashboard/fuel", key: "fuel", icon: Fuel },
   { label: "Alertes", href: "/dashboard/alerts", key: "alerts", icon: Bell },
   { label: "Maintenance", href: "/dashboard/maintenance", key: "maintenance", icon: Wrench },
   { label: "Zones GPS", href: "/dashboard/geofences", key: "geofences", icon: MapPinned },

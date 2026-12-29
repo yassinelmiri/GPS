@@ -4,7 +4,7 @@ import { z } from "zod";
 import { getCurrentCompany } from "@/lib/supabase/company";
 import { hasModuleAccess } from "@/lib/permissions";
 
-const MODULES = ["dashboard","vehicles","map","gps_devices","trips","drivers","alerts","maintenance","geofences","reports","team","invoices","appearance"] as const;
+const MODULES = ["dashboard","vehicles","map","gps_devices","trips","drivers","alerts","maintenance","geofences","reports","team","invoices","appearance","fuel"] as const;
 const permissionSchema = z.object({ module_key: z.enum(MODULES), can_view: z.boolean(), can_manage: z.boolean() });
 const createSchema = z.object({
   email: z.string().trim().email().max(254),

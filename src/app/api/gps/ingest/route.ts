@@ -11,6 +11,16 @@ const positionSchema = z.object({
   longitude: z.number().min(-180).max(180),
   speed_kmh: z.number().min(0).max(500).optional().default(0),
   heading: z.number().min(0).max(360).optional(),
+  fuel_level_pct: z.number().min(0).max(100).optional(),
+  fuel_liters: z.number().min(0).max(10000).optional(),
+  odometer_km: z.number().min(0).max(10000000).optional(),
+  engine_on: z.boolean().optional(),
+  battery_voltage: z.number().min(0).max(100).optional(),
+  coolant_temp_c: z.number().min(-50).max(250).optional(),
+  engine_rpm: z.number().int().min(0).max(30000).optional(),
+  harsh_acceleration: z.boolean().optional(),
+  harsh_braking: z.boolean().optional(),
+  harsh_cornering: z.boolean().optional(),
   recorded_at: z.string().datetime({ offset: true }).optional(),
 });
 
@@ -73,6 +83,16 @@ export async function POST(request: Request) {
     longitude: parsed.data.longitude,
     speed_kmh: parsed.data.speed_kmh,
     heading: parsed.data.heading ?? null,
+    fuel_level_pct: parsed.data.fuel_level_pct ?? null,
+    fuel_liters: parsed.data.fuel_liters ?? null,
+    odometer_km: parsed.data.odometer_km ?? null,
+    engine_on: parsed.data.engine_on ?? null,
+    battery_voltage: parsed.data.battery_voltage ?? null,
+    coolant_temp_c: parsed.data.coolant_temp_c ?? null,
+    engine_rpm: parsed.data.engine_rpm ?? null,
+    harsh_acceleration: parsed.data.harsh_acceleration ?? false,
+    harsh_braking: parsed.data.harsh_braking ?? false,
+    harsh_cornering: parsed.data.harsh_cornering ?? false,
     recorded_at: recordedAt,
     source: "live",
   });
@@ -123,10 +143,38 @@ export async function POST(request: Request) {
   }
 
   const status = parsed.data.speed_kmh > 3 ? "moving" : "stopped";
-  const { error: updateError } = await admin.from("vehicles").update({ status }).eq("id", vehicle.id).eq("company_id", device.company_id);
+  const vehicleUpdate: Record<string, unknown> = { status };
+  if (parsed.data.odometer_km !== undefined) vehicleUpdate.odometer_km = parsed.data.odometer_km;
+  const { error: updateError } = await admin.from("vehicles").update(vehicleUpdate).eq("id", vehicle.id).eq("company_id", device.company_id);
   if (updateError) return NextResponse.json({ error: "Position saved, but vehicle status update failed." }, { status: 500 });
+
+  const { data: activeTrip, error: activeTripError } = await admin.from("trips").select("id,distance_km").eq("company_id", device.company_id).eq("vehicle_id", vehicle.id).is("ended_at", null).order("started_at", { ascending: false }).limit(1).maybeSingle();
+  if (activeTripError) return NextResponse.json({ error: "Unable to read active trip." }, { status: 500 });
+  if (parsed.data.speed_kmh >= 5 && !activeTrip) {
+    const { error: startTripError } = await admin.from("trips").insert({ company_id: device.company_id, workspace_owner_id: device.workspace_owner_id, vehicle_id: vehicle.id, started_at: recordedAt, distance_km: 0 });
+    if (startTripError) return NextResponse.json({ error: "Unable to start automatic trip." }, { status: 500 });
+  } else if (parsed.data.speed_kmh >= 5 && activeTrip) {
+    const deltaKm = previous ? distanceMeters(previous.latitude, previous.longitude, parsed.data.latitude, parsed.data.longitude) / 1000 : 0;
+    const { error: distanceError } = await admin.from("trips").update({ distance_km: Number(activeTrip.distance_km ?? 0) + deltaKm }).eq("id", activeTrip.id).eq("company_id", device.company_id);
+    if (distanceError) return NextResponse.json({ error: "Unable to update automatic trip distance." }, { status: 500 });
+  } else if (parsed.data.speed_kmh <= 3 && activeTrip) {
+    const { error: endTripError } = await admin.from("trips").update({ ended_at: recordedAt }).eq("id", activeTrip.id).eq("company_id", device.company_id);
+    if (endTripError) return NextResponse.json({ error: "Unable to finish automatic trip." }, { status: 500 });
+  }
+
+  const drivingEvents = [
+    parsed.data.harsh_acceleration ? ["harsh_acceleration", "Accélération brusque détectée."] : null,
+    parsed.data.harsh_braking ? ["harsh_braking", "Freinage brusque détecté."] : null,
+    parsed.data.harsh_cornering ? ["harsh_cornering", "Virage brusque détecté."] : null,
+    parsed.data.engine_on === false && parsed.data.speed_kmh > 3 ? ["engine_off_movement", "Mouvement détecté alors que le moteur est déclaré éteint (alerte antivol)."] : null,
+    parsed.data.speed_kmh > 130 ? ["overspeed", "Vitesse élevée détectée : " + Math.round(parsed.data.speed_kmh) + " km/h."] : null,
+  ].filter((event): event is [string, string] => event !== null);
+  if (drivingEvents.length) {
+    const { error: drivingAlertError } = await admin.from("alerts").insert(drivingEvents.map(([kind, message]) => ({ company_id: device.company_id, workspace_owner_id: device.workspace_owner_id, vehicle_id: vehicle.id, kind, message })));
+    if (drivingAlertError) return NextResponse.json({ error: "Position saved, but driving alert creation failed." }, { status: 500 });
+  }
 
   await admin.from("gps_devices").update({ last_seen_at: new Date().toISOString() }).eq("id", device.id);
 
-  return NextResponse.json({ success: true, vehicle_id: vehicle.id, recorded_at: recordedAt, geofence_events: transitions.length }, { status: 201 });
+  return NextResponse.json({ success: true, vehicle_id: vehicle.id, recorded_at: recordedAt, geofence_events: transitions.length, driving_events: drivingEvents.length }, { status: 201 });
 }
