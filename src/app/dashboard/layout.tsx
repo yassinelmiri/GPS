@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import {
-  Activity, Bell, CarFront, FileSpreadsheet, Gauge, MapPinned, Menu, LogOut, Fuel,
+  Activity, Bell, CarFront, FileSpreadsheet, Gauge, MapPinned, Menu, LogOut, Fuel, Clock3, BrainCircuit,
   RadioTower, Route, Settings2, ShieldCheck, Users, Wrench, X
 } from "lucide-react";
 
@@ -15,6 +15,7 @@ type Summary = { branding?: Branding; accessModules?: string[]; actorRole?: stri
 const DEFAULT_COLOR = "#dc2626";
 const items = [
   { label: "Vue d'ensemble", href: "/dashboard", key: "dashboard", icon: Gauge },
+  { label: "Assistant IA", href: "/dashboard/ai-assistant", key: "dashboard", icon: BrainCircuit },
   { label: "Véhicules", href: "/dashboard/vehicles", key: "vehicles", icon: CarFront },
   { label: "Carte GPS", href: "/dashboard/map", key: "map", icon: MapPinned },
   { label: "Appareils GPS", href: "/dashboard/gps-devices", key: "gps_devices", icon: RadioTower },
@@ -27,6 +28,7 @@ const items = [
   { label: "Rapports", href: "/dashboard/reports", key: "reports", icon: FileSpreadsheet },
   { label: "Équipe & accès", href: "/dashboard/team", key: "team", icon: ShieldCheck },
   { label: "Factures", href: "/dashboard/invoices", key: "invoices", icon: FileSpreadsheet },
+  { label: "Horaires de travail", href: "/dashboard/working-hours", key: "working_hours", icon: Clock3 },
   { label: "Personnalisation", href: "/dashboard/appearance", key: "appearance", icon: Settings2 },
 ];
 
@@ -61,7 +63,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const visibleItems = useMemo(() => {
     const allowed = summary?.accessModules;
     return items.filter((item) => {
-      if (item.key === "appearance" && summary?.actorRole !== "super_admin" && summary?.actorRole !== "company_admin") return false;
+      if ((item.key === "appearance" || item.key === "working_hours") && summary?.actorRole !== "super_admin" && summary?.actorRole !== "company_admin") return false;
+      if (item.key === "working_hours" && (summary?.actorRole === "super_admin" || summary?.actorRole === "company_admin")) return true;
       return item.key === "dashboard" || !allowed || allowed.includes(item.key);
     });
   }, [summary]);
@@ -100,7 +103,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           const active = href === "/dashboard" ? pathname === href : pathname === href || pathname.startsWith(href + "/");
           return <Link key={href} href={href} aria-current={active ? "page" : undefined}
             className={"fleet-nav-link flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold transition " + (active ? "is-active" : "")}>
-            <Icon size={18}/><span>{label}</span>{active && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-red-400"/>}
+            <span className="fleet-nav-icon"><Icon size={18} strokeWidth={1.9}/></span><span>{label}</span>{active && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-red-400"/>}
           </Link>;
         })}
       </nav>
@@ -122,7 +125,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <button onClick={() => setMobileOpen(true)} aria-label="Ouvrir le menu" className="rounded-xl border p-2.5 text-slate-200 lg:hidden"><Menu size={19}/></button>
             <div className="min-w-0"><p className="fleet-accent-text text-[10px] font-bold uppercase tracking-[.18em]">{dashboardTitle} / FLEET</p><h1 className="truncate text-lg font-extrabold text-white sm:text-xl">{pathname === "/dashboard" ? dashboardTitle : title}</h1></div>
           </div>
-          <div className="flex items-center gap-2"><Link href="/dashboard/appearance" className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-bold text-slate-300 hover:border-red-500/40 hover:text-white"><Settings2 size={15}/><span className="hidden sm:inline">Paramètres</span></Link><button type="button" onClick={handleSignOut} disabled={signingOut} className="flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-bold text-red-300 hover:bg-red-500/20 disabled:opacity-50"><LogOut size={15}/><span className="hidden sm:inline">{signingOut ? "Déconnexion…" : "Déconnexion"}</span></button></div>
+          <div className="flex items-center gap-2"><Link href="/dashboard/working-hours" className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-bold text-slate-300 hover:border-red-500/40 hover:text-white"><Settings2 size={15}/><span className="hidden sm:inline">Paramètres</span></Link><button type="button" onClick={handleSignOut} disabled={signingOut} className="flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-bold text-red-300 hover:bg-red-500/20 disabled:opacity-50"><LogOut size={15}/><span className="hidden sm:inline">{signingOut ? "Déconnexion…" : "Déconnexion"}</span></button></div>
         </header>
         <div className="min-w-0">{children}</div>
       </div>

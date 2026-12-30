@@ -31,7 +31,37 @@ export async function GET() {
       }
       throw error;
     }
-    return NextResponse.json({ fuel_logs: data ?? [], migration_required: false });
+    const [vehiclesResult, telemetry] = await Promise.all([
+      supabase.from("vehicles").select("id,registration,make,model").eq("company_id",companyId),
+      supabase.from("gps_positions").select("vehicle_id,fuel_level_pct,recorded_at,odometer_km,engine_on").eq("company_id",companyId).eq("source","live").not("fuel_level_pct","is",null).order("recorded_at",{ascending:false}).limit(5000),
+    ]);
+    if (vehiclesResult.error) throw vehiclesResult.error;
+    const telemetryAvailable = !telemetry.error;
+    if (telemetry.error && !["42703","PGRST204","PGRST200"].includes(telemetry.error.code ?? "")) throw telemetry.error;
+    const positions = telemetry.data ?? [];
+    const vehicles = vehiclesResult.data ?? [];
+    const consumption = vehicles.map(vehicle => {
+      const rows = (data ?? []).filter(row => row.vehicle_id === vehicle.id && row.odometer_km != null).sort((a,b)=>new Date(a.logged_at).getTime()-new Date(b.logged_at).getTime());
+      let liters=0,distance=0;
+      for(let i=1;i<rows.length;i++){const km=Number(rows[i].odometer_km)-Number(rows[i-1].odometer_km);if(km>0&&km<100000){liters+=Number(rows[i].liters);distance+=km;}}
+      return {vehicle_id:vehicle.id,registration:vehicle.registration,make:vehicle.make,model:vehicle.model,liters,distance_km:distance,liters_per_100km:distance>0?liters/distance*100:null,refuels:rows.length};
+    }).sort((a,b)=>(b.liters_per_100km??-1)-(a.liters_per_100km??-1));
+    const grouped = new Map<string,typeof positions>();
+    for(const p of positions)grouped.set(p.vehicle_id,[...(grouped.get(p.vehicle_id)??[]),p]);
+    const suspected_losses = Array.from(grouped.entries()).flatMap(([id,rows])=>{
+      const sorted=[...rows].sort((a,b)=>new Date(a.recorded_at).getTime()-new Date(b.recorded_at).getTime());
+      const findings:Array<{vehicle_id:string;from:string;to:string;drop_pct:number;message:string}>=[];
+      for(let i=1;i<sorted.length;i++){
+        const previous=sorted[i-1],current=sorted[i],minutes=(new Date(current.recorded_at).getTime()-new Date(previous.recorded_at).getTime())/60000;
+        const drop=Number(previous.fuel_level_pct)-Number(current.fuel_level_pct);
+        const km=previous.odometer_km!=null&&current.odometer_km!=null?Number(current.odometer_km)-Number(previous.odometer_km):null;
+        if(minutes>0&&minutes<=15&&drop>=12&&current.engine_on===false&&(km===null||km<2)){
+          findings.push({vehicle_id:id,from:previous.recorded_at,to:current.recorded_at,drop_pct:Math.round(drop*10)/10,message:`Baisse de carburant de ${Math.round(drop)} % sans déplacement significatif — vérification recommandée.`});
+        }
+      }
+      return findings.slice(-10);
+    }).map(item=>({...item,registration:vehicles.find(v=>v.id===item.vehicle_id)?.registration??"Véhicule"}));
+    return NextResponse.json({fuel_logs:data??[],migration_required:false,consumption,suspected_losses,telemetry_available:telemetryAvailable});
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Erreur serveur." }, { status: 500 });
   }

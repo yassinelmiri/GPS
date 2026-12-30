@@ -94,3 +94,35 @@ input, select, textarea { color-scheme: dark; }
 .landing-page { min-height: 100vh; background: #fff; color: #0f172a; }
 .landing-page .panel { background: #fff; border-color: #e2e8f0; box-shadow: 0 12px 35px rgba(15,23,42,.07); }
 .landing-page .panel:hover { border-color: #fecaca; }
+
+
+/* TRAKSYLA UI refresh — shared visual language across every dashboard module. */
+.fleet-shell { --ui-radius: 16px; }
+.fleet-sidebar { background: linear-gradient(180deg,#111116 0%,#0c0c11 100%); border-right-color: rgba(255,255,255,.075); }
+.fleet-brand-mark { border-radius: 15px; }
+.fleet-nav-link { position: relative; min-height: 46px; border: 1px solid transparent; border-radius: 12px; letter-spacing: -.01em; }
+.fleet-nav-link:hover { transform: translateX(2px); }
+.fleet-nav-link.is-active { border-color: color-mix(in srgb,var(--accent) 28%,transparent); background: linear-gradient(100deg,color-mix(in srgb,var(--accent) 19%,#15141a),rgba(255,255,255,.025)); box-shadow: inset 3px 0 var(--accent),0 5px 18px rgba(0,0,0,.12); }
+.fleet-nav-icon { display:inline-flex; width:31px; height:31px; flex:0 0 31px; align-items:center; justify-content:center; border:1px solid rgba(255,255,255,.07); border-radius:10px; background:rgba(255,255,255,.045); color:#a9a2ae; transition:all .18s ease; }
+.fleet-nav-link:hover .fleet-nav-icon { color:#fff; background:rgba(255,255,255,.09); }
+.fleet-nav-link.is-active .fleet-nav-icon { color:white; border-color:color-mix(in srgb,var(--accent) 48%,transparent); background:color-mix(in srgb,var(--accent) 24%,#17141a); }
+.fleet-nav-link.is-active > span:last-child { background:var(--accent); }
+.fleet-topbar { box-shadow:0 8px 28px rgba(0,0,0,.12); }
+.fleet-card,.fleet-shell .panel { border-radius:18px; transition:border-color .18s ease,box-shadow .18s ease,transform .18s ease; }
+.fleet-card:hover { box-shadow:0 16px 36px rgba(0,0,0,.22); }
+.fleet-shell button,.fleet-shell a,.fleet-shell input,.fleet-shell select,.fleet-shell textarea { outline-offset:3px; }
+.fleet-shell button:focus-visible,.fleet-shell a:focus-visible,.fleet-shell input:focus-visible,.fleet-shell select:focus-visible,.fleet-shell textarea:focus-visible { outline:2px solid var(--accent); }
+.fleet-shell input:not([type="checkbox"]):not([type="radio"]),.fleet-shell select,.fleet-shell textarea { min-height:40px; border-radius:11px; transition:border-color .16s ease,box-shadow .16s ease; }
+.fleet-shell input:focus,.fleet-shell select:focus,.fleet-shell textarea:focus { border-color:var(--accent)!important; box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 15%,transparent); }
+.fleet-button-primary,.fleet-button-secondary { border-radius:11px; font-weight:700; transition:transform .16s ease,background .16s ease,border-color .16s ease; }
+.fleet-button-primary:hover,.fleet-button-secondary:hover { transform:translateY(-1px); }
+.fleet-shell table { border-collapse:separate; border-spacing:0; }
+.fleet-shell table th { color:#aaa3af; font-size:11px; font-weight:800; letter-spacing:.055em; text-transform:uppercase; }
+.fleet-shell table td,.fleet-shell table th { padding-top:13px; padding-bottom:13px; }
+.fleet-shell ::-webkit-scrollbar { width:7px; height:7px; }
+.fleet-shell ::-webkit-scrollbar-track { background:transparent; }
+.fleet-shell ::-webkit-scrollbar-thumb { border-radius:20px; background:#39323d; }
+.fleet-shell ::-webkit-scrollbar-thumb:hover { background:#554957; }
+@media (prefers-reduced-motion:reduce) {
+ .fleet-shell *, .fleet-shell *::before, .fleet-shell *::after { scroll-behavior:auto!important; animation-duration:.01ms!important; animation-iteration-count:1!important; transition-duration:.01ms!important; }
+}
