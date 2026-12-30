@@ -6,7 +6,8 @@ import { ArrowLeft, LoaderCircle, Plus, RefreshCw, Search, Trash2, Pencil, X, Us
 import Modal from "@/components/ui/modal";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
 
-type Driver = { id: string; full_name: string; phone: string | null; email: string | null; licence_number: string | null };\ntype DriverScore = {id:string;full_name:string;vehicles:string[];trips:number;driving_minutes:number;events:{overspeed:number;harsh_braking:number;harsh_acceleration:number;harsh_cornering:number};total_events:number;score:number};
+type Driver = { id: string; full_name: string; phone: string | null; email: string | null; licence_number: string | null };
+type DriverScore = {id:string;full_name:string;vehicles:string[];trips:number;driving_minutes:number;events:{overspeed:number;harsh_braking:number;harsh_acceleration:number;harsh_cornering:number};total_events:number;score:number};
 const empty = { full_name: "", phone: "", email: "", licence_number: "" };
 
 export default function DriversPage() {
