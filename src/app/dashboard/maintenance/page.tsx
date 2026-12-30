@@ -9,10 +9,11 @@ import ConfirmDialog from "@/components/ui/confirm-dialog";
 type Vehicle={id:string;registration:string;make:string|null;model:string|null};
 type RecordItem={id:string;vehicle_id:string;kind:string;due_at:string|null;cost:number|null;notes:string|null;completed_at:string|null;vehicles:Vehicle|null};
 type Filter="all"|"pending"|"completed"|"overdue";
-const today=new Date().toISOString().slice(0,10);
-const money=(value:number)=>new Intl.NumberFormat("fr-FR",{style:"currency",currency:"EUR",maximumFractionDigits:2}).format(value);
+const dateKey=(date:Date)=>new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,10);
+const money=(value:number)=>new Intl.NumberFormat("fr-FR",{maximumFractionDigits:2}).format(value);
 
 export default function MaintenancePage(){
+ const today=dateKey(new Date());
  const [records,setRecords]=useState<RecordItem[]>([]);const [vehicles,setVehicles]=useState<Vehicle[]>([]);
  const [modalOpen,setModalOpen]=useState(false);const [editing,setEditing]=useState<RecordItem|null>(null);const [deleteTarget,setDeleteTarget]=useState<RecordItem|null>(null);
  const [vehicleId,setVehicleId]=useState("");const [kind,setKind]=useState("");const [dueAt,setDueAt]=useState("");const [cost,setCost]=useState("");const [notes,setNotes]=useState("");
