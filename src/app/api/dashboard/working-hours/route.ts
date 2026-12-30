@@ -84,7 +84,7 @@ export async function PATCH(request: Request) {
         ...parsed.data,
         updated_at: new Date().toISOString(),
       }, { onConflict: "company_id,workspace_owner_id" })
-      .select("work_days,start_time,end_time,timezone,alert_engine_outside_hours,alert_engine_non_working_days")
+      .select("work_days,holidays,start_time,end_time,timezone,alert_engine_outside_hours,alert_engine_non_working_days")
       .single();
     if (error) throw error;
     return NextResponse.json({ settings: normalizeSettings(data), saved: true });
