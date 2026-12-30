@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import {
-  Activity, Bell, CarFront, FileSpreadsheet, Gauge, MapPinned, Menu, LogOut, Fuel, Clock3,
+  Activity, Bell, CarFront, FileSpreadsheet, Gauge, MapPinned, Menu, LogOut, Fuel, Clock3, BrainCircuit,
   RadioTower, Route, Settings2, ShieldCheck, Users, Wrench, X
 } from "lucide-react";
 
@@ -15,6 +15,7 @@ type Summary = { branding?: Branding; accessModules?: string[]; actorRole?: stri
 const DEFAULT_COLOR = "#dc2626";
 const items = [
   { label: "Vue d'ensemble", href: "/dashboard", key: "dashboard", icon: Gauge },
+  { label: "Assistant IA", href: "/dashboard/ai-assistant", key: "dashboard", icon: BrainCircuit },
   { label: "Véhicules", href: "/dashboard/vehicles", key: "vehicles", icon: CarFront },
   { label: "Carte GPS", href: "/dashboard/map", key: "map", icon: MapPinned },
   { label: "Appareils GPS", href: "/dashboard/gps-devices", key: "gps_devices", icon: RadioTower },
