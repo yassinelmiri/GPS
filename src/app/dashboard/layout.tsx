@@ -35,12 +35,12 @@ const items = [
 ];
 
 const navigationGroups = [
-  { id: "principal", label: "PRINCIPAL", items: ["dashboard", "map", "trips"] },
-  { id: "flotte", label: "FLOTTE", items: ["vehicles", "gps_devices", "drivers", "geofences"] },
-  { id: "surveillance", label: "SURVEILLANCE", items: ["alerts", "working_hours"] },
-  { id: "gestion", label: "GESTION", items: ["fuel", "maintenance", "vehicle_documents"] },
-  { id: "analyse", label: "ANALYSE", items: ["reports", "ai_assistant"] },
-  { id: "administration", label: "ADMINISTRATION", items: ["team", "invoices", "appearance"] },
+  { id: "principal", label: "PRINCIPAL", items: ["/dashboard"] },
+  { id: "flotte", label: "FLOTTE", items: ["/dashboard/vehicles", "/dashboard/gps-devices", "/dashboard/drivers", "/dashboard/geofences"] },
+  { id: "surveillance", label: "SURVEILLANCE", items: ["/dashboard/alerts", "/dashboard/working-hours"] },
+  { id: "gestion", label: "GESTION", items: ["/dashboard/fuel", "/dashboard/maintenance", "/dashboard/vehicle-documents"] },
+  { id: "analyse", label: "ANALYSE", items: ["/dashboard/reports", "/dashboard/ai-assistant", "/dashboard/map", "/dashboard/trips"] },
+  { id: "administration", label: "ADMINISTRATION", items: ["/dashboard/team", "/dashboard/invoices", "/dashboard/appearance"] },
 ];
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
@@ -92,8 +92,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }, [openGroups, groupsLoaded]);
 
   const activeGroupId = navigationGroups.find((group) =>
-    group.items.some((key) => {
-      const item = items.find((entry) => entry.key === key);
+    group.items.some((href) => {
+      const item = items.find((entry) => entry.href === href);
       return item && (item.href === "/dashboard" ? pathname === item.href : pathname === item.href || pathname.startsWith(item.href + "/"));
     })
   )?.id;
@@ -151,7 +151,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       </Link>
       <nav className="flex-1 space-y-2 overflow-y-auto px-3 pb-5">
         {navigationGroups.map((group) => {
-          const groupItems = visibleItems.filter((item) => group.items.includes(item.key));
+          const groupItems = visibleItems.filter((item) => group.items.includes(item.href));
           if (!groupItems.length) return null;
           const expanded = !!openGroups[group.id] || activeGroupId === group.id;
           return (
