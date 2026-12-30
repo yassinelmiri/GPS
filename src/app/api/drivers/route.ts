@@ -24,10 +24,10 @@ export async function GET() {
     if (!companyId) return NextResponse.json({ error: "Aucune entreprise associée à ce compte." }, { status: 403 });
     const { data, error } = await supabase.from("drivers").select("id,full_name,phone,email,licence_number,photo_path,created_at").eq("company_id", companyId).order("created_at", { ascending: false });
     if (error) throw error;
-    const service = serviceClient();
+    const service = (data ?? []).some((driver) => driver.photo_path) ? serviceClient() : null;
     const drivers = await Promise.all((data ?? []).map(async (driver) => {
       if (!driver.photo_path) return { ...driver, photo_url: null };
-      const { data: signed } = await service.storage.from("fleet-photos").createSignedUrl(driver.photo_path, 60 * 60 * 24 * 7);
+      const { data: signed } = await service!.storage.from("fleet-photos").createSignedUrl(driver.photo_path, 60 * 60 * 24 * 7);
       return { ...driver, photo_url: signed?.signedUrl ?? null };
     }));
     return NextResponse.json({ drivers });
