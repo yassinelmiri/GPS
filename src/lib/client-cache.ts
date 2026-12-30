@@ -79,8 +79,6 @@ function readEntry(key: string): CacheEntry | null {
 export function installFleetApiCache(): () => void {
   if (typeof window === "undefined") return () => undefined;
   const originalFetch = window.fetch.bind(window);
-  let disposed = false;
-
   const networkFetch = async (input: RequestInfo | URL, init?: RequestInit) => originalFetch(input, init);
   const cacheableUrl = (url: URL) =>
     url.origin === window.location.origin &&
@@ -102,13 +100,14 @@ export function installFleetApiCache(): () => void {
       return networkFetch(input, init);
     }
 
-    const scope = localStorage.getItem(SCOPE_KEY);
+    let scope = "";
+    try { scope = localStorage.getItem(SCOPE_KEY) || ""; } catch { return networkFetch(input, init); }
     if (method !== "GET") {
       const response = await networkFetch(input, init);
       if (response.ok && scope) clearScopeCache(scope);
       return response;
     }
-    if (!cacheableUrl(url) || !scope) return networkFetch(input, init);
+    if (!cacheableUrl(url) || (!scope && url.pathname !== "/api/dashboard/summary")) return networkFetch(input, init);
 
     const key = CACHE_PREFIX + scope + ":" + url.pathname + url.search;
     const cached = readEntry(key);
@@ -156,9 +155,5 @@ export function installFleetApiCache(): () => void {
     }
   }) as typeof window.fetch;
 
-  return () => {
-    disposed = true;
-    if (!disposed) return;
-    window.fetch = originalFetch;
-  };
+  return () => { window.fetch = originalFetch; };
 }
