@@ -142,6 +142,7 @@ export async function POST(request: Request) {
       type?: string;
       center?: { latitude?: number; longitude?: number };
       radius_m?: number;
+      zone_type?: "authorized" | "restricted";
     } | null;
     if (!previous || shape?.type !== "circle"
       || typeof shape.center?.latitude !== "number"
@@ -155,15 +156,17 @@ export async function POST(request: Request) {
       parsed.data.latitude, parsed.data.longitude,
       shape.center.latitude, shape.center.longitude,
     ) <= shape.radius_m;
-    if (wasInside === isInside) return [];\n    if (shape.zone_type === "restricted" && !isInside) return [];\n    if (shape.zone_type !== "restricted" && isInside) return [];
+    if (wasInside === isInside) return [];
+    if (shape.zone_type === "restricted" && !isInside) return [];
+    if (shape.zone_type !== "restricted" && isInside) return [];
     return [{
       company_id: device.company_id,
       workspace_owner_id: device.workspace_owner_id,
       vehicle_id: vehicle.id,
-      kind: isInside ? "geofence_enter" : "geofence_exit",
-      message: isInside
-        ? `Le véhicule est entré dans la zone « ${geofence.name} ».`
-        : `Le véhicule est sorti de la zone « ${geofence.name} ».`,
+      kind: shape.zone_type === "restricted" ? "geofence_forbidden_enter" : "geofence_exit",
+      message: shape.zone_type === "restricted"
+        ? `ALERTE : le véhicule est entré dans la zone interdite « ${geofence.name} ».`
+        : `Le véhicule est sorti de la zone autorisée « ${geofence.name} ».`,
     }];
   });
 
