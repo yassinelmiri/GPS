@@ -5,6 +5,7 @@ import { getCurrentCompany } from "@/lib/supabase/company";
 
 const schema = z.object({
   work_days: z.array(z.number().int().min(0).max(6)).min(1).max(7),
+  holidays: z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).max(100).default([]),
   start_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
   end_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
   timezone: z.string().trim().min(1).max(64),
@@ -16,6 +17,7 @@ const schema = z.object({
 
 const defaults = {
   work_days: [1, 2, 3, 4, 5],
+  holidays: [],
   start_time: "08:00",
   end_time: "18:00",
   timezone: "Africa/Casablanca",
@@ -47,7 +49,7 @@ export async function GET() {
     }
     const { data, error } = await serviceClient()
       .from("fleet_working_hours")
-      .select("work_days,start_time,end_time,timezone,alert_engine_outside_hours,alert_engine_non_working_days")
+      .select("work_days,holidays,start_time,end_time,timezone,alert_engine_outside_hours,alert_engine_non_working_days")
       .eq("company_id", companyId)
       .eq("workspace_owner_id", user.id)
       .maybeSingle();
