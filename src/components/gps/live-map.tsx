@@ -41,7 +41,7 @@ function FitPositions({ positions, geofences }: { positions: LivePosition[]; geo
   return null;
 }
 
-export default function LiveMap({ positions, geofences = [], selectedVehicleId, onSelectVehicle, historyPositions = [] }: { positions: LivePosition[]; geofences?: LiveGeofence[]; selectedVehicleId?: string | null; onSelectVehicle?: (position: LivePosition) => void; historyPositions?: LivePosition[] }) {
+export default function LiveMap({ positions, geofences = [], selectedVehicleId, onSelectVehicle, historyPositions = [], replayPosition = null }: { positions: LivePosition[]; geofences?: LiveGeofence[]; selectedVehicleId?: string | null; onSelectVehicle?: (position: LivePosition) => void; historyPositions?: LivePosition[]; replayPosition?: LivePosition | null }) {
   const center: LatLngExpression = positions.length
     ? [positions[0].latitude, positions[0].longitude]
     : geofences.length
@@ -55,6 +55,7 @@ export default function LiveMap({ positions, geofences = [], selectedVehicleId, 
       />
       <FitPositions positions={positions} geofences={geofences} />
       {historyPositions.length > 1 && <Polyline positions={historyPositions.map(point => [point.latitude, point.longitude] as [number, number])} pathOptions={{ color: "#f59e0b", weight: 5, opacity: 0.85 }} /> }
+      {replayPosition && <CircleMarker center={[replayPosition.latitude, replayPosition.longitude]} radius={10} pathOptions={{ color: "#ffffff", weight: 3, fillColor: "#f97316", fillOpacity: 1 }}><Popup><strong>Replay · {replayPosition.vehicles?.registration ?? "Véhicule"}</strong><br />{new Date(replayPosition.recorded_at).toLocaleString("fr-FR")}<br />Vitesse : {Number(replayPosition.speed_kmh ?? 0).toFixed(1)} km/h</Popup></CircleMarker>}
       {geofences.filter((g) => g.shape?.type === "circle").map((geofence) => (
         <Circle key={geofence.id}
           center={[geofence.shape.center.latitude, geofence.shape.center.longitude]}

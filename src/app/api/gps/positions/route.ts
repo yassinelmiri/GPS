@@ -7,6 +7,8 @@ export async function GET(request: Request) {
     const requestUrl = new URL(request.url);
     const historyVehicleId = requestUrl.searchParams.get("vehicle_id");
     const historyMode = requestUrl.searchParams.get("history") === "1";
+    const from = requestUrl.searchParams.get("from");
+    const to = requestUrl.searchParams.get("to");
     if (!user) return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
     if (!companyId) return NextResponse.json({ error: "Entreprise introuvable." }, { status: 403 });
     let query = supabase
@@ -16,6 +18,8 @@ export async function GET(request: Request) {
       .eq("source", "live")
       .order("recorded_at", { ascending: historyMode });
     if (historyVehicleId) query = query.eq("vehicle_id", historyVehicleId);
+    if (historyMode && from) query = query.gte("recorded_at", from);
+    if (historyMode && to) query = query.lte("recorded_at", to);
     let { data, error } = await query.limit(historyMode ? 5000 : 500);
     // Keep the live map usable on databases where the telematics migration has not
     // been applied yet. Legacy GPS fields are enough to render vehicle positions.
@@ -27,6 +31,8 @@ export async function GET(request: Request) {
         .eq("source", "live")
         .order("recorded_at", { ascending: historyMode });
       if (historyVehicleId) legacyQuery = legacyQuery.eq("vehicle_id", historyVehicleId);
+      if (historyMode && from) legacyQuery = legacyQuery.gte("recorded_at", from);
+      if (historyMode && to) legacyQuery = legacyQuery.lte("recorded_at", to);
       const legacy = await legacyQuery.limit(historyMode ? 5000 : 500);
       data = (legacy.data ?? []).map(position => ({
         ...position,
