@@ -6,6 +6,8 @@ import { ArrowLeft, Fuel, Plus, RefreshCw, LoaderCircle, Gauge, Wallet, CarFront
 import Modal from "@/components/ui/modal";
 
 type Vehicle = { id: string; registration: string; make: string | null; model: string | null };
+type Consumption = {vehicle_id:string;registration:string;liters:number;distance_km:number;liters_per_100km:number|null;refuels:number};
+type Loss = {vehicle_id:string;registration:string;from:string;to:string;drop_pct:number;message:string};
 type FuelLog = {
   id: string; vehicle_id: string; logged_at: string; liters: number; price_per_liter: number | null;
   total_cost: number | null; odometer_km: number | null; fuel_level_pct: number | null;
@@ -16,7 +18,7 @@ const localDateTime = () => new Date(Date.now() - new Date().getTimezoneOffset()
 
 export default function FuelPage() {
   const [vehicles,setVehicles]=useState<Vehicle[]>([]);
-  const [logs,setLogs]=useState<FuelLog[]>([]);
+  const [logs,setLogs]=useState<FuelLog[]>([]);\n  const [consumption,setConsumption]=useState<Consumption[]>([]);\n  const [losses,setLosses]=useState<Loss[]>([]);\n  const [telemetryAvailable,setTelemetryAvailable]=useState(false);
   const [vehicleId,setVehicleId]=useState("");
   const [loggedAt,setLoggedAt]=useState(localDateTime());
   const [liters,setLiters]=useState("");
@@ -39,7 +41,7 @@ export default function FuelPage() {
       const [fd,vd]=await Promise.all([fr.json(),vr.json()]);
       if(!fr.ok)throw new Error(fd.error||"Impossible de charger les ravitaillements.");
       if(!vr.ok)throw new Error(vd.error||"Impossible de charger les véhicules.");
-      setLogs(fd.fuel_logs??[]);setVehicles(vd.vehicles??[]);setMigrationRequired(Boolean(fd.migration_required));
+      setLogs(fd.fuel_logs??[]);setVehicles(vd.vehicles??[]);setMigrationRequired(Boolean(fd.migration_required));setConsumption(fd.consumption??[]);setLosses(fd.suspected_losses??[]);setTelemetryAvailable(Boolean(fd.telemetry_available));
       if(!vehicleId&&vd.vehicles?.[0])setVehicleId(vd.vehicles[0].id);
     }catch(e){setError(e instanceof Error?e.message:"Erreur de chargement.");}
     finally{setLoading(false);}
@@ -78,6 +80,16 @@ export default function FuelPage() {
       <article className="rounded-2xl border border-slate-200 bg-white p-5"><div className="flex items-center gap-2 text-sm text-slate-500"><Wallet size={17}/> Dépenses enregistrées</div><p className="mt-2 text-3xl font-extrabold">{totalCost.toLocaleString("fr-FR",{maximumFractionDigits:2})} <span className="text-sm text-slate-500">MAD*</span></p></article>
       <article className="rounded-2xl border border-slate-200 bg-white p-5"><div className="flex items-center gap-2 text-sm text-slate-500"><CarFront size={17}/> Véhicules suivis</div><p className="mt-2 text-3xl font-extrabold">{vehicles.length}</p></article>
     </div>
+    <section className="mb-5 grid gap-3 lg:grid-cols-2">
+      <article className="rounded-2xl border border-slate-200 bg-white p-5">
+        <div className="flex items-center justify-between gap-3"><div><h2 className="text-lg font-bold">Consommation par véhicule</h2><p className="mt-1 text-xs text-slate-500">Estimation L/100 km calculée entre deux pleins avec kilométrage.</p></div><Gauge className="text-blue-600"/></div>
+        {consumption.filter(v=>v.liters_per_100km!==null).length===0?<p className="mt-5 text-sm text-slate-500">Ajoutez au moins deux ravitaillements avec kilométrage pour calculer la consommation.</p>:<div className="mt-4 space-y-3">{consumption.filter(v=>v.liters_per_100km!==null).map(v=><div key={v.vehicle_id}><div className="mb-1 flex justify-between gap-2 text-sm"><span className="font-semibold">{v.registration}</span><strong>{v.liters_per_100km!.toFixed(1)} L/100 km</strong></div><div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-blue-600" style={{width:`${Math.min(100,v.liters_per_100km!/30*100)}%`}}/></div><p className="mt-1 text-xs text-slate-400">{v.distance_km.toFixed(0)} km · {v.refuels} pleins pris en compte</p></div>)}</div>}
+      </article>
+      <article className="rounded-2xl border border-slate-200 bg-white p-5">
+        <div className="flex items-center justify-between gap-3"><div><h2 className="text-lg font-bold">Détection des pertes</h2><p className="mt-1 text-xs text-slate-500">Baisse rapide du niveau moteur éteint et véhicule quasi immobile.</p></div><Fuel className="text-amber-600"/></div>
+        {!telemetryAvailable?<p className="mt-5 text-sm text-slate-500">Télémétrie carburant indisponible. Vérifiez que la migration 0011 est appliquée et que le tracker envoie fuel_level_pct et engine_on.</p>:losses.length===0?<p className="mt-5 text-sm text-emerald-700">Aucune baisse suspecte détectée dans les dernières données reçues.</p>:<div className="mt-4 space-y-2">{losses.map((loss,i)=><div key={loss.vehicle_id+i} className="rounded-xl border border-amber-200 bg-amber-50 p-3"><p className="font-bold text-amber-900">{loss.registration} · -{loss.drop_pct}%</p><p className="mt-1 text-xs text-amber-800">{loss.message}</p><p className="mt-1 text-[11px] text-amber-700">{new Date(loss.to).toLocaleString("fr-FR")}</p></div>)}</div>}
+      </article>
+    </section>
     <Modal open={open} title="Enregistrer un plein" description="Saisissez les informations du ravitaillement." onClose={()=>setOpen(false)} size="lg">
       <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
         <label className="text-sm font-semibold sm:col-span-2">Véhicule *<select required value={vehicleId} onChange={e=>setVehicleId(e.target.value)} className="mt-1.5 w-full rounded-xl border border-slate-200 p-3 font-normal">{vehicles.map(v=><option key={v.id} value={v.id}>{v.registration} · {[v.make,v.model].filter(Boolean).join(" ")}</option>)}</select></label>
