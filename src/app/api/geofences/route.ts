@@ -7,7 +7,7 @@ const circleSchema = z.object({
   center: z.object({ latitude: z.number().min(-90).max(90), longitude: z.number().min(-180).max(180) }),
   radius_m: z.number().int().min(50).max(100000),
 });
-const createSchema = z.object({ name: z.string().trim().min(2).max(100), shape: circleSchema });
+const createSchema = z.object({ name: z.string().trim().min(2).max(100), zone_type: z.enum(["authorized", "restricted"]).default("authorized"), shape: circleSchema });
 
 export async function GET() {
   try {
@@ -30,7 +30,7 @@ export async function POST(request: Request) {
     if (!["super_admin", "company_admin", "fleet_manager"].includes(role ?? "")) return NextResponse.json({ error: "Permission insuffisante." }, { status: 403 });
     const parsed = createSchema.safeParse(await request.json());
     if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Données invalides." }, { status: 400 });
-    const { data, error } = await supabase.from("geofences").insert({ company_id: companyId, name: parsed.data.name, shape: parsed.data.shape }).select("id,name,shape,created_at").single();
+    const { data, error } = await supabase.from("geofences").insert({ company_id: companyId, name: parsed.data.name, shape: { ...parsed.data.shape, zone_type: parsed.data.zone_type } }).select("id,name,shape,created_at").single();
     if (error) throw error;
     return NextResponse.json({ geofence: data }, { status: 201 });
   } catch (error) {
