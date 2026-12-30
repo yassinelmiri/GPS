@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import Link from "next/link";
 import {
   ArrowLeft, FileText, UploadCloud, RefreshCw, LoaderCircle, Search, ShieldCheck,
-  AlertTriangle, Clock3, ExternalLink, Trash2, CalendarDays, CarFront, X
+  AlertTriangle, Clock3, ExternalLink, Trash2, CarFront
 } from "lucide-react";
 
 type Vehicle = { id: string; registration: string; make: string | null; model: string | null };
