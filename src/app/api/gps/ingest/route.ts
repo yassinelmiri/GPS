@@ -178,30 +178,46 @@ export async function POST(request: Request) {
   const { error: updateError } = await admin.from("vehicles").update(vehicleUpdate).eq("id", vehicle.id).eq("company_id", device.company_id);
   if (updateError) return NextResponse.json({ error: "Position saved, but vehicle status update failed." }, { status: 500 });
 
-  const { data: activeTrip, error: activeTripError } = await admin.from("trips").select("id,distance_km").eq("company_id", device.company_id).eq("vehicle_id", vehicle.id).is("ended_at", null).order("started_at", { ascending: false }).limit(1).maybeSingle();
+  const { data: activeTrip, error: activeTripError } = await admin.from("trips").select("id,distance_km,last_movement_at,started_at").eq("company_id", device.company_id).eq("vehicle_id", vehicle.id).is("ended_at", null).order("started_at", { ascending: false }).limit(1).maybeSingle();
   if (activeTripError) return NextResponse.json({ error: "Unable to read active trip." }, { status: 500 });
   if (parsed.data.speed_kmh >= 5 && !activeTrip) {
-    const { error: startTripError } = await admin.from("trips").insert({ company_id: device.company_id, workspace_owner_id: device.workspace_owner_id, vehicle_id: vehicle.id, started_at: recordedAt, distance_km: 0 });
+    const { error: startTripError } = await admin.from("trips").insert({ company_id: device.company_id, workspace_owner_id: device.workspace_owner_id, vehicle_id: vehicle.id, started_at: recordedAt, distance_km: 0, last_movement_at: recordedAt, start_latitude: parsed.data.latitude, start_longitude: parsed.data.longitude });
     if (startTripError) return NextResponse.json({ error: "Unable to start automatic trip." }, { status: 500 });
   } else if (parsed.data.speed_kmh >= 5 && activeTrip) {
     const deltaKm = previous ? distanceMeters(previous.latitude, previous.longitude, parsed.data.latitude, parsed.data.longitude) / 1000 : 0;
-    const { error: distanceError } = await admin.from("trips").update({ distance_km: Number(activeTrip.distance_km ?? 0) + deltaKm }).eq("id", activeTrip.id).eq("company_id", device.company_id);
+    const { error: distanceError } = await admin.from("trips").update({ distance_km: Number(activeTrip.distance_km ?? 0) + deltaKm, last_movement_at: recordedAt, end_latitude: parsed.data.latitude, end_longitude: parsed.data.longitude }).eq("id", activeTrip.id).eq("company_id", device.company_id);
     if (distanceError) return NextResponse.json({ error: "Unable to update automatic trip distance." }, { status: 500 });
   } else if (parsed.data.speed_kmh <= 3 && activeTrip) {
-    const { error: endTripError } = await admin.from("trips").update({ ended_at: recordedAt }).eq("id", activeTrip.id).eq("company_id", device.company_id);
-    if (endTripError) return NextResponse.json({ error: "Unable to finish automatic trip." }, { status: 500 });
+    const lastMovement = new Date(activeTrip.last_movement_at ?? activeTrip.started_at).getTime();
+    const stoppedLongEnough = Number.isFinite(lastMovement) && new Date(recordedAt).getTime() - lastMovement >= 3 * 60 * 1000;
+    if (stoppedLongEnough) {
+      const { error: endTripError } = await admin.from("trips").update({ ended_at: recordedAt, end_latitude: parsed.data.latitude, end_longitude: parsed.data.longitude }).eq("id", activeTrip.id).eq("company_id", device.company_id);
+      if (endTripError) return NextResponse.json({ error: "Unable to finish automatic trip." }, { status: 500 });
+    }
   }
 
-  const drivingEvents = [
-    parsed.data.harsh_acceleration ? ["harsh_acceleration", "Accélération brusque détectée."] : null,
-    parsed.data.harsh_braking ? ["harsh_braking", "Freinage brusque détecté."] : null,
-    parsed.data.harsh_cornering ? ["harsh_cornering", "Virage brusque détecté."] : null,
-    parsed.data.engine_on === false && parsed.data.speed_kmh > 3 ? ["engine_off_movement", "Mouvement détecté alors que le moteur est déclaré éteint (alerte antivol)."] : null,
-    parsed.data.speed_kmh > 130 ? ["overspeed", "Vitesse élevée détectée : " + Math.round(parsed.data.speed_kmh) + " km/h."] : null,
-  ].filter((event): event is [string, string] => event !== null);
+  const drivingEvents: [string, string][] = [
+    ...(parsed.data.harsh_acceleration ? [["harsh_acceleration", "Accélération brusque détectée."] as [string, string]] : []),
+    ...(parsed.data.harsh_braking ? [["harsh_braking", "Freinage brusque détecté."] as [string, string]] : []),
+    ...(parsed.data.harsh_cornering ? [["harsh_cornering", "Virage brusque détecté."] as [string, string]] : []),
+    ...(parsed.data.engine_on === false && parsed.data.speed_kmh > 3 ? [["engine_off_movement", "Mouvement détecté alors que le moteur est déclaré éteint (alerte antivol)."] as [string, string]] : []),
+    ...(parsed.data.speed_kmh > 120 ? [["overspeed", "Excès de vitesse détecté : " + Math.round(parsed.data.speed_kmh) + " km/h (seuil : 120 km/h)."] as [string, string]] : []),
+    ...(parsed.data.battery_voltage !== undefined && parsed.data.battery_voltage < 11.8 ? [["low_battery", "Tension batterie faible : " + parsed.data.battery_voltage.toFixed(1) + " V."] as [string, string]] : []),
+    ...(parsed.data.coolant_temp_c !== undefined && parsed.data.coolant_temp_c >= 110 ? [["engine_overheat", "Température moteur élevée : " + Math.round(parsed.data.coolant_temp_c) + " °C."] as [string, string]] : []),
+    ...(parsed.data.fuel_level_pct !== undefined && parsed.data.fuel_level_pct <= 10 ? [["low_fuel", "Niveau de carburant critique : " + Math.round(parsed.data.fuel_level_pct) + " %."] as [string, string]] : []),
+  ];
   if (drivingEvents.length) {
-    const { error: drivingAlertError } = await admin.from("alerts").insert(drivingEvents.map(([kind, message]) => ({ company_id: device.company_id, workspace_owner_id: device.workspace_owner_id, vehicle_id: vehicle.id, kind, message })));
-    if (drivingAlertError) return NextResponse.json({ error: "Position saved, but driving alert creation failed." }, { status: 500 });
+    const since = new Date(new Date(recordedAt).getTime() - 15 * 60 * 1000).toISOString();
+    const { data: recentAlerts, error: recentError } = await admin.from("alerts")
+      .select("kind").eq("company_id", device.company_id).eq("vehicle_id", vehicle.id)
+      .in("kind", drivingEvents.map(([kind]) => kind)).gte("created_at", since);
+    if (recentError) return NextResponse.json({ error: "Unable to check recent alerts." }, { status: 500 });
+    const recentKinds = new Set((recentAlerts ?? []).map(alert => alert.kind));
+    const freshEvents = drivingEvents.filter(([kind]) => !recentKinds.has(kind));
+    if (freshEvents.length) {
+      const { error: drivingAlertError } = await admin.from("alerts").insert(freshEvents.map(([kind, message]) => ({ company_id: device.company_id, workspace_owner_id: device.workspace_owner_id, vehicle_id: vehicle.id, kind, message })));
+      if (drivingAlertError) return NextResponse.json({ error: "Position saved, but driving alert creation failed." }, { status: 500 });
+    }
   }
 
   return NextResponse.json({ success: true, vehicle_id: vehicle.id, recorded_at: recordedAt, geofence_events: transitions.length, driving_events: drivingEvents.length }, { status: 201 });
