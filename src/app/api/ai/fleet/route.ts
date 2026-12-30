@@ -66,12 +66,12 @@ export async function GET(request: Request) {
       insights.push({ id: "fuel-data", category: "fuel", title: "Données carburant insuffisantes", description: "Impossible de classer les véhicules sans au moins deux ravitaillements avec kilométrage valide.", recommendation: "Saisissez les litres et le kilométrage à chaque plein, ou activez les relevés carburant du tracker.", severity: "info" });
     }
 
-    const recentTrips = trips.filter(t => new Date(t.started_at).getTime() >= now.getTime() - 30 * DAY);
+    const recentTrips = trips.filter(t => new Date(t.started_at).getTime() >= now.getTime() - periodDays * DAY);
     const usage = vehicles.map(vehicle => {
       const rows = recentTrips.filter(t => t.vehicle_id === vehicle.id);
       const distance = rows.reduce((sum, t) => sum + Number(t.distance_km ?? 0), 0);
       const first = rows.length ? Math.min(...rows.map(t => new Date(t.started_at).getTime())) : now.getTime();
-      const days = Math.max(1, Math.min(30, Math.ceil((now.getTime() - first) / DAY)));
+      const days = Math.max(1, Math.min(periodDays, Math.ceil((now.getTime() - first) / DAY)));
       return { vehicle, trips: rows.length, distance, daily: distance / days };
     }).filter(item => item.trips > 0);
     const dailyValues = usage.map(item => item.daily).sort((a, b) => a - b);
@@ -83,7 +83,6 @@ export async function GET(request: Request) {
     }
     if (!abnormal.length) insights.push({ id: "usage-normal", category: "usage", title: "Aucune anomalie d'utilisation majeure", description: "Les trajets disponibles ne montrent pas de véhicule nettement au-dessus du rythme de la flotte.", recommendation: "Continuez à suivre les kilomètres et les trajets pour renforcer la comparaison.", severity: "success" });
 
-    const vehicleById = new Map(vehicles.map(v => [v.id, v]));
     const speedingByVehicle = new Map<string, number>();
     for (const alert of alerts) if (alert.kind === "overspeed" && alert.vehicle_id) speedingByVehicle.set(alert.vehicle_id, (speedingByVehicle.get(alert.vehicle_id) ?? 0) + 1);
     const speedingDrivers = drivers.map(driver => {
