@@ -27,7 +27,7 @@ export async function GET() {
     const service = serviceClient();
     const drivers = await Promise.all((data ?? []).map(async (driver) => {
       if (!driver.photo_path) return { ...driver, photo_url: null };
-      const { data: signed } = await service.storage.from("fleet-photos").createSignedUrl(driver.photo_path, 60 * 60);
+      const { data: signed } = await service.storage.from("fleet-photos").createSignedUrl(driver.photo_path, 60 * 60 * 24 * 7);
       return { ...driver, photo_url: signed?.signedUrl ?? null };
     }));
     return NextResponse.json({ drivers });
