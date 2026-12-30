@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { clearFleetLocalCache, installFleetApiCache } from "@/lib/client-cache";
 import {
   Activity, Bell, CarFront, FileSpreadsheet, Gauge, MapPinned, Menu, LogOut, Fuel, Clock3, BrainCircuit, FileText,
-  RadioTower, Route, Settings2, ShieldCheck, Users, Wrench, X
+  RadioTower, Route, Settings2, ShieldCheck, Users, Wrench, X, ChevronDown, ChevronRight
 } from "lucide-react";
 
 type Branding = { dashboard_title?: string | null; dashboard_color?: string | null; logo_url?: string | null };
@@ -34,12 +34,23 @@ const items = [
   { label: "Personnalisation", href: "/dashboard/appearance", key: "appearance", icon: Settings2 },
 ];
 
+const navigationGroups = [
+  { id: "principal", label: "PRINCIPAL", items: ["dashboard", "map", "trips"] },
+  { id: "flotte", label: "FLOTTE", items: ["vehicles", "gps_devices", "drivers", "geofences"] },
+  { id: "surveillance", label: "SURVEILLANCE", items: ["alerts", "working_hours"] },
+  { id: "gestion", label: "GESTION", items: ["fuel", "maintenance", "vehicle_documents"] },
+  { id: "analyse", label: "ANALYSE", items: ["reports", "ai_assistant"] },
+  { id: "administration", label: "ADMINISTRATION", items: ["team", "invoices", "appearance"] },
+];
+
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [summary, setSummary] = useState<Summary | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({ principal: true });
+  const [groupsLoaded, setGroupsLoaded] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -66,6 +77,30 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }, []);
 
   useEffect(() => { setMobileOpen(false); }, [pathname]);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("traksyla:sidebar-groups");
+      if (saved) setOpenGroups({ ...JSON.parse(saved), principal: true });
+    } catch { /* Ignore invalid or unavailable local preferences. */ }
+    setGroupsLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    if (!groupsLoaded) return;
+    try { localStorage.setItem("traksyla:sidebar-groups", JSON.stringify(openGroups)); } catch { /* Ignore storage limits. */ }
+  }, [openGroups, groupsLoaded]);
+
+  const activeGroupId = navigationGroups.find((group) =>
+    group.items.some((key) => {
+      const item = items.find((entry) => entry.key === key);
+      return item && (item.href === "/dashboard" ? pathname === item.href : pathname === item.href || pathname.startsWith(item.href + "/"));
+    })
+  )?.id;
+
+  useEffect(() => {
+    if (activeGroupId) setOpenGroups((current) => current[activeGroupId] ? current : { ...current, [activeGroupId]: true });
+  }, [activeGroupId]);
 
   const visibleItems = useMemo(() => {
     const allowed = summary?.accessModules;
@@ -114,14 +149,30 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         {summary?.branding?.logo_url ? <img src={summary.branding.logo_url} alt="Logo" className="h-11 w-11 rounded-2xl bg-white object-contain p-1 shadow-lg"/> : <span className="fleet-brand-mark flex h-11 w-11 items-center justify-center rounded-2xl text-white shadow-lg"><MapPinned size={22}/></span>}
         <span className="min-w-0"><strong className="block truncate text-lg font-black tracking-tight text-white">{dashboardTitle}</strong><small className="text-[10px] font-bold tracking-[.22em] text-red-300">FLEET MANAGEMENT</small></span>
       </Link>
-      <div className="px-6 pb-3 text-[10px] font-extrabold tracking-[.2em] text-slate-500">MENU PRINCIPAL</div>
-      <nav className="flex-1 space-y-1 overflow-y-auto px-3 pb-5">
-        {visibleItems.map(({ label, href, icon: Icon }) => {
-          const active = href === "/dashboard" ? pathname === href : pathname === href || pathname.startsWith(href + "/");
-          return <Link key={href} href={href} aria-current={active ? "page" : undefined}
-            className={"fleet-nav-link flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold transition " + (active ? "is-active" : "")}>
-            <span className="fleet-nav-icon"><Icon size={18} strokeWidth={1.9}/></span><span>{label}</span>{active && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-red-400"/>}
-          </Link>;
+      <nav className="flex-1 space-y-2 overflow-y-auto px-3 pb-5">
+        {navigationGroups.map((group) => {
+          const groupItems = visibleItems.filter((item) => group.items.includes(item.key));
+          if (!groupItems.length) return null;
+          const expanded = !!openGroups[group.id] || activeGroupId === group.id;
+          return (
+            <section key={group.id} className="space-y-1">
+              <button type="button" onClick={() => setOpenGroups((current) => ({ ...current, [group.id]: !current[group.id] }))}
+                aria-expanded={expanded}
+                className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-[10px] font-extrabold tracking-[.19em] text-slate-500 transition hover:bg-white/[.04] hover:text-slate-300">
+                <span>{group.label}</span>
+                {expanded ? <ChevronDown size={14}/> : <ChevronRight size={14}/>}
+              </button>
+              {expanded && <div className="space-y-1">
+                {groupItems.map(({ label, href, icon: Icon }) => {
+                  const active = href === "/dashboard" ? pathname === href : pathname === href || pathname.startsWith(href + "/");
+                  return <Link key={href} href={href} aria-current={active ? "page" : undefined}
+                    className={"fleet-nav-link flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold transition " + (active ? "is-active" : "")}>
+                    <span className="fleet-nav-icon"><Icon size={18} strokeWidth={1.9}/></span><span>{label}</span>{active && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-red-400"/>}
+                  </Link>;
+                })}
+              </div>}
+            </section>
+          );
         })}
       </nav>
       <div className="m-4 rounded-2xl border border-white/10 bg-white/[.04] p-4">
