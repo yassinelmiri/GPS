@@ -9,6 +9,7 @@ import {
 
 type Settings = {
   work_days: number[];
+  holidays: string[];
   start_time: string;
   end_time: string;
   timezone: string;
@@ -28,6 +29,7 @@ const weekdays = [
 
 const initial: Settings = {
   work_days: [1, 2, 3, 4, 5],
+  holidays: [],
   start_time: "08:00",
   end_time: "18:00",
   timezone: "Africa/Casablanca",
@@ -41,6 +43,7 @@ export default function WorkingHoursPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [holidayDate, setHolidayDate] = useState("");
 
   useEffect(() => {
     fetch("/api/dashboard/working-hours", { cache: "no-store" })
@@ -142,6 +145,16 @@ export default function WorkingHoursPage() {
                 </select>
               </label>
 
+
+              <div className="border-t border-slate-100 pt-5">
+                <div className="mb-3"><p className="text-sm font-bold text-slate-700">Jours fériés et fermetures exceptionnelles</p><p className="mt-1 text-xs text-slate-500">Ajoutez les dates où votre entreprise ne travaille pas, même si elles tombent un jour normalement ouvré.</p></div>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <input type="date" value={holidayDate} disabled={loading} onChange={(event) => setHolidayDate(event.target.value)} className="min-w-0 flex-1 rounded-xl border border-slate-200 px-3 py-3 text-sm text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"/>
+                  <button type="button" disabled={!holidayDate || settings.holidays.includes(holidayDate)} onClick={() => { update("holidays", [...settings.holidays, holidayDate].sort()); setHolidayDate(""); }} className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40">Ajouter une date</button>
+                </div>
+                {settings.holidays.length > 0 ? <div className="mt-3 flex flex-wrap gap-2">{settings.holidays.map((date) => <span key={date} className="inline-flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800">{new Date(date+"T12:00:00").toLocaleDateString("fr-FR")}<button type="button" onClick={() => update("holidays", settings.holidays.filter((item) => item !== date))} aria-label={"Supprimer le jour férié "+date} className="text-amber-700 hover:text-red-600">×</button></span>)}</div> : <p className="mt-2 text-xs text-slate-400">Aucune date exceptionnelle ajoutée.</p>}
+              </div>
+
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-slate-50 p-4">
                 <div><p className="text-xs font-bold uppercase tracking-wider text-slate-400">Résumé du planning</p><p className="mt-1 font-extrabold text-slate-800">{settings.start_time} – {settings.end_time}</p><p className="mt-1 text-xs text-slate-500">{settings.work_days.length} jour(s) actif(s) · {settings.timezone}</p></div>
                 <span className="rounded-xl bg-white px-3 py-2 text-xs font-bold text-slate-600 shadow-sm">{settings.work_days.length === 5 ? "Semaine classique" : "Planning personnalisé"}</span>
@@ -162,7 +175,7 @@ export default function WorkingHoursPage() {
                 </label>
                 <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-slate-200 p-4 transition hover:border-amber-300">
                   <input type="checkbox" checked={settings.alert_engine_non_working_days} disabled={loading} onChange={(event) => update("alert_engine_non_working_days", event.target.checked)} className="mt-1 h-4 w-4 accent-amber-500"/>
-                  <span><strong className="block text-sm text-slate-800">Moteur démarré un jour non travaillé</strong><small className="mt-1 block leading-5 text-slate-500">Alerte le samedi, dimanche ou tout autre jour désactivé dans votre planning.</small></span>
+                  <span><strong className="block text-sm text-slate-800">Moteur démarré un jour non travaillé ou férié</strong><small className="mt-1 block leading-5 text-slate-500">Alerte les jours désactivés et aux dates fériées ou de fermeture ajoutées ci-dessus.</small></span>
                 </label>
               </div>
             </section>
