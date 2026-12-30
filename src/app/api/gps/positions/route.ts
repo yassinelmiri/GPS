@@ -13,7 +13,7 @@ export async function GET(request: Request) {
     if (!companyId) return NextResponse.json({ error: "Entreprise introuvable." }, { status: 403 });
     let query = supabase
       .from("gps_positions")
-      .select("id,vehicle_id,latitude,longitude,speed_kmh,heading,recorded_at,fuel_level_pct,fuel_liters,odometer_km,engine_on,battery_voltage,coolant_temp_c,engine_rpm,vehicles(id,registration,make,model)")
+      .select("id,vehicle_id,latitude,longitude,speed_kmh,heading,recorded_at,fuel_level_pct,fuel_liters,odometer_km,engine_on,battery_voltage,coolant_temp_c,engine_rpm,vehicles(id,registration,make,model,category)")
       .eq("company_id", companyId)
       .eq("source", "live")
       .order("recorded_at", { ascending: historyMode });
@@ -26,7 +26,7 @@ export async function GET(request: Request) {
     if (error && (error.code === "42703" || error.code === "PGRST204" || error.code === "PGRST200")) {
       let legacyQuery = supabase
         .from("gps_positions")
-        .select("id,vehicle_id,latitude,longitude,speed_kmh,heading,recorded_at,vehicles(id,registration,make,model)")
+        .select("id,vehicle_id,latitude,longitude,speed_kmh,heading,recorded_at,vehicles(id,registration,make,model,category)")
         .eq("company_id", companyId)
         .eq("source", "live")
         .order("recorded_at", { ascending: historyMode });
