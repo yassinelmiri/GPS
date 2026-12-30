@@ -239,14 +239,14 @@ export async function POST(request: Request) {
           || (workDays.includes((localDay + 6) % 7) && localMinutes < endMinutes);
 
       let scheduleAlert: { kind: string; message: string } | null = null;
-      if ((!isWorkDay || isHoliday) && schedule.alert_engine_non_working_days) {
+      if ((isHoliday || (!isWorkDay && !isWithinHours)) && schedule.alert_engine_non_working_days) {
         scheduleAlert = {
           kind: "engine_on_non_working_day",
           message: isHoliday
             ? "Le moteur a été démarré pendant un jour férié ou une fermeture exceptionnelle."
             : "Le moteur a été démarré un jour non travaillé selon le planning de votre entreprise.",
         };
-      } else if (isWorkDay && !isHoliday && !isWithinHours && schedule.alert_engine_outside_hours) {
+      } else if (!isHoliday && !isWithinHours && schedule.alert_engine_outside_hours) {
         scheduleAlert = {
           kind: "engine_on_outside_hours",
           message: "Le moteur a été démarré en dehors des horaires de travail configurés.",
