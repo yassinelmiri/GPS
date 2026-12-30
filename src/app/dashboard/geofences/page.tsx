@@ -9,7 +9,7 @@ import ConfirmDialog from "@/components/ui/confirm-dialog";
 
 const GeofenceMapPicker = dynamic(() => import("@/components/gps/geofence-map-picker"), { ssr: false, loading: () => <div className="h-[330px] grid place-items-center rounded-2xl border border-slate-200 text-sm text-slate-500">Chargement de la carte…</div> });
 
-type Shape={type:"circle";center:{latitude:number;longitude:number};radius_m:number};
+type Shape={type:"circle";center:{latitude:number;longitude:number};radius_m:number;zone_type?:"authorized"|"restricted"};
 type Geofence={id:string;name:string;shape:Shape;created_at:string};
 export default function GeofencesPage(){
  const [items,setItems]=useState<Geofence[]>([]); const [modalOpen,setModalOpen]=useState(false); const [deleteId,setDeleteId]=useState<string|null>(null); const [deleting,setDeleting]=useState(false);
