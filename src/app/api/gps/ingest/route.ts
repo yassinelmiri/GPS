@@ -163,6 +163,8 @@ export async function POST(request: Request) {
       radius_m?: number;
       zone_type?: "authorized" | "restricted";
     } | null;
+    const assignedVehicleIds = Array.isArray((shape as { vehicle_ids?: unknown } | null)?.vehicle_ids) ? (shape as { vehicle_ids: string[] }).vehicle_ids : [];
+    if (assignedVehicleIds.length > 0 && !assignedVehicleIds.includes(vehicle.id)) return [];
     if (!previous || shape?.type !== "circle"
       || typeof shape.center?.latitude !== "number"
       || typeof shape.center?.longitude !== "number"
