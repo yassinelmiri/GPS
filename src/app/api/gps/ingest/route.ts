@@ -181,7 +181,7 @@ export async function POST(request: Request) {
   const { data: activeTrip, error: activeTripError } = await admin.from("trips").select("id,distance_km,last_movement_at,started_at").eq("company_id", device.company_id).eq("vehicle_id", vehicle.id).is("ended_at", null).order("started_at", { ascending: false }).limit(1).maybeSingle();
   if (activeTripError) return NextResponse.json({ error: "Unable to read active trip." }, { status: 500 });
   if (parsed.data.speed_kmh >= 5 && !activeTrip) {
-    const { error: startTripError } = await admin.from("trips").insert({ company_id: device.company_id, workspace_owner_id: device.workspace_owner_id, vehicle_id: vehicle.id, started_at: recordedAt, distance_km: 0, last_movement_at: recordedAt, start_latitude: parsed.data.latitude, start_longitude: parsed.data.longitude });
+    const { error: startTripError } = await admin.from("trips").insert({ company_id: device.company_id, workspace_owner_id: device.workspace_owner_id, vehicle_id: vehicle.id, started_at: recordedAt, distance_km: 0, source: "gps", last_movement_at: recordedAt, start_latitude: parsed.data.latitude, start_longitude: parsed.data.longitude });
     if (startTripError) return NextResponse.json({ error: "Unable to start automatic trip." }, { status: 500 });
   } else if (parsed.data.speed_kmh >= 5 && activeTrip) {
     const deltaKm = previous ? distanceMeters(previous.latitude, previous.longitude, parsed.data.latitude, parsed.data.longitude) / 1000 : 0;
