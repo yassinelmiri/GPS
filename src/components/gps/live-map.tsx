@@ -28,6 +28,7 @@ export type LiveGeofence = {
   id: string;
   name: string;
   shape: { type: "circle"; center: { latitude: number; longitude: number }; radius_m: number };
+  vehicle_ids?: string[];
 };
 
 function FitPositions({ positions, geofences, historyPositions }: { positions: LivePosition[]; geofences: LiveGeofence[]; historyPositions: LivePosition[] }) {
@@ -71,21 +72,22 @@ function vehicleMarker(position: LivePosition, selected: boolean) {
 }
 
 export default function LiveMap({ positions, geofences = [], selectedVehicleId, onSelectVehicle, historyPositions = [], replayPosition = null }: { positions: LivePosition[]; geofences?: LiveGeofence[]; selectedVehicleId?: string | null; onSelectVehicle?: (position: LivePosition) => void; historyPositions?: LivePosition[]; replayPosition?: LivePosition | null }) {
+  const visibleGeofences = geofences.filter((geofence) => !selectedVehicleId || !geofence.vehicle_ids?.length || geofence.vehicle_ids.includes(selectedVehicleId));
   const center: LatLngExpression = positions.length
     ? [positions[0].latitude, positions[0].longitude]
-    : geofences.length
-      ? [geofences[0].shape.center.latitude, geofences[0].shape.center.longitude]
+    : visibleGeofences.length
+      ? [visibleGeofences[0].shape.center.latitude, visibleGeofences[0].shape.center.longitude]
       : [33.5731, -7.5898];
   return (
-    <MapContainer center={center} zoom={positions.length || geofences.length ? 12 : 5} scrollWheelZoom className="h-full w-full">
+    <MapContainer center={center} zoom={positions.length || visibleGeofences.length ? 12 : 5} scrollWheelZoom className="h-full w-full">
       <TileLayer
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
-      <FitPositions positions={positions} geofences={geofences} historyPositions={historyPositions} />
+      <FitPositions positions={positions} geofences={visibleGeofences} historyPositions={historyPositions} />
       {historyPositions.length > 1 && <><Polyline positions={historyPositions.map(point => [point.latitude, point.longitude] as [number, number])} pathOptions={{ color: "#f59e0b", weight: 6, opacity: 0.9, lineCap: "round", lineJoin: "round" }} /><CircleMarker center={[historyPositions[0].latitude, historyPositions[0].longitude]} radius={8} pathOptions={{ color: "#ffffff", weight: 3, fillColor: "#16a34a", fillOpacity: 1 }}><Popup><strong>Départ du trajet</strong><br/>{new Date(historyPositions[0].recorded_at).toLocaleString("fr-FR")}</Popup></CircleMarker><CircleMarker center={[historyPositions[historyPositions.length-1].latitude, historyPositions[historyPositions.length-1].longitude]} radius={8} pathOptions={{ color: "#ffffff", weight: 3, fillColor: "#dc2626", fillOpacity: 1 }}><Popup><strong>Fin du trajet</strong><br/>{new Date(historyPositions[historyPositions.length-1].recorded_at).toLocaleString("fr-FR")}</Popup></CircleMarker></>}
       {replayPosition && <CircleMarker center={[replayPosition.latitude, replayPosition.longitude]} radius={10} pathOptions={{ color: "#ffffff", weight: 3, fillColor: "#f97316", fillOpacity: 1 }}><Popup><strong>Replay · {replayPosition.vehicles?.registration ?? "Véhicule"}</strong><br />{new Date(replayPosition.recorded_at).toLocaleString("fr-FR")}<br />Vitesse : {Number(replayPosition.speed_kmh ?? 0).toFixed(1)} km/h</Popup></CircleMarker>}
-      {geofences.filter((g) => g.shape?.type === "circle").map((geofence) => (
+      {visibleGeofences.filter((g) => g.shape?.type === "circle").map((geofence) => (
         <Circle key={geofence.id}
           center={[geofence.shape.center.latitude, geofence.shape.center.longitude]}
           radius={geofence.shape.radius_m}

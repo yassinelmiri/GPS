@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { clearFleetLocalCache, installFleetApiCache } from "@/lib/client-cache";
 import {
   Activity, Bell, CarFront, FileSpreadsheet, Gauge, MapPinned, Menu, LogOut, Fuel, Clock3, BrainCircuit, FileText,
   RadioTower, Route, Settings2, ShieldCheck, Users, Wrench, X
@@ -42,6 +43,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   useEffect(() => {
     let active = true;
+    const uninstallCache = installFleetApiCache();
+    const supabase = createClient();
+    const { data: authListener } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_OUT") clearFleetLocalCache();
+    });
     const load = () => fetch("/api/dashboard/summary", { cache: "no-store" })
       .then(async (r) => {
         const d = await r.json();
@@ -56,7 +62,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       load();
     };
     window.addEventListener("fleet-branding-updated", onBrandingUpdate);
-    return () => { active = false; window.removeEventListener("fleet-branding-updated", onBrandingUpdate); };
+    return () => { active = false; authListener.subscription.unsubscribe(); uninstallCache(); window.removeEventListener("fleet-branding-updated", onBrandingUpdate); };
   }, []);
 
   useEffect(() => { setMobileOpen(false); }, [pathname]);
@@ -77,6 +83,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       const supabase = createClient();
       const { error } = await supabase.auth.signOut({ scope: "local" });
       if (error) throw error;
+      clearFleetLocalCache();
       router.replace("/login");
       router.refresh();
     } catch {
@@ -91,6 +98,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const brandColor = /^#[0-9a-fA-F]{6}$/.test(summary?.branding?.dashboard_color || "")
     ? summary!.branding!.dashboard_color! : DEFAULT_COLOR;
   const shellStyle = { "--brand-color": brandColor, "--brand-color-hover": brandColor } as React.CSSProperties;
+
+  useEffect(() => {
+    document.title = `${title} — ${dashboardTitle}`;
+    if (summary?.branding?.logo_url) {
+      let icon = document.querySelector<HTMLLinkElement>("link[rel=icon]");
+      if (!icon) { icon = document.createElement("link"); icon.rel = "icon"; document.head.appendChild(icon); }
+      icon.href = summary.branding.logo_url;
+    }
+  }, [title, dashboardTitle, summary?.branding?.logo_url]);
 
   const sidebar = (
     <aside className="fleet-sidebar flex h-full w-[276px] shrink-0 flex-col">
