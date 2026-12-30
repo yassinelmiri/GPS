@@ -15,7 +15,7 @@ export async function GET() {
     if (!user) return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
     if (!companyId) return NextResponse.json({ error: "Aucune entreprise associée." }, { status: 403 });
     const { data, error } = await supabase.from("trips")
-      .select("id,vehicle_id,started_at,ended_at,distance_km,vehicles(registration,make,model)")
+      .select("id,vehicle_id,started_at,ended_at,distance_km,source,start_latitude,start_longitude,end_latitude,end_longitude,vehicles(registration,make,model)")
       .eq("company_id", companyId).order("started_at", { ascending: false }).limit(200);
     if (error) throw error;
     return NextResponse.json({ trips: data ?? [] });
@@ -38,7 +38,8 @@ export async function POST(request: Request) {
       ...parsed.data, company_id: companyId,
       ended_at: parsed.data.ended_at ?? null,
       distance_km: parsed.data.distance_km ?? null,
-    }).select("id,vehicle_id,started_at,ended_at,distance_km").single();
+      source: "manual",
+    }).select("id,vehicle_id,started_at,ended_at,distance_km,source").single();
     if (error) throw error;
     return NextResponse.json({ trip: data }, { status: 201 });
   } catch (error) {
