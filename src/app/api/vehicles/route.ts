@@ -50,7 +50,7 @@ export async function GET() {
     const service = serviceClient();
     vehicles = await Promise.all(vehicles.map(async (vehicle) => {
       if (!vehicle.photo_path) return { ...vehicle, photo_url: null };
-      const { data: signed } = await service.storage.from("fleet-photos").createSignedUrl(vehicle.photo_path, 60 * 60);
+      const { data: signed } = await service.storage.from("fleet-photos").createSignedUrl(vehicle.photo_path, 60 * 60 * 24 * 7);
       return { ...vehicle, photo_url: signed?.signedUrl ?? null };
     }));
     return NextResponse.json({ vehicles, showWorkspaceOwner: role === "super_admin" });
