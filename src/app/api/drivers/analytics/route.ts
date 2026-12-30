@@ -22,8 +22,7 @@ export async function GET() {
       const vehicleIds=new Set(assigned.map(v=>v.id));
       const driverTrips=trips.filter(t=>vehicleIds.has(t.vehicle_id));
       const drivingMinutes=driverTrips.reduce((sum,t)=>{
-        if(!t.ended_at)return sum;
-        const duration=(new Date(t.ended_at).getTime()-new Date(t.started_at).getTime())/60000;
+        const duration=((t.ended_at?new Date(t.ended_at).getTime():Date.now())-new Date(t.started_at).getTime())/60000;
         return sum+(duration>0&&duration<24*60?duration:0);
       },0);
       const events=alerts.filter(a=>a.vehicle_id&&vehicleIds.has(a.vehicle_id));
