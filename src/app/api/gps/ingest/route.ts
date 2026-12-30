@@ -155,7 +155,7 @@ export async function POST(request: Request) {
       parsed.data.latitude, parsed.data.longitude,
       shape.center.latitude, shape.center.longitude,
     ) <= shape.radius_m;
-    if (wasInside === isInside) return [];
+    if (wasInside === isInside) return [];\n    if (shape.zone_type === "restricted" && !isInside) return [];\n    if (shape.zone_type !== "restricted" && isInside) return [];
     return [{
       company_id: device.company_id,
       workspace_owner_id: device.workspace_owner_id,
