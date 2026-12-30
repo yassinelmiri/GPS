@@ -47,10 +47,10 @@ export async function GET() {
         workspace_owner_email: roleById.get(v.workspace_owner_id ?? "") === "company_admin" ? "Administrateur" : (v.workspace_owner_id === user.id ? "PROPRIÉTAIRE" : "Compte administrateur"),
       }));
     }
-    const service = serviceClient();
+    const service = vehicles.some((vehicle) => vehicle.photo_path) ? serviceClient() : null;
     vehicles = await Promise.all(vehicles.map(async (vehicle) => {
       if (!vehicle.photo_path) return { ...vehicle, photo_url: null };
-      const { data: signed } = await service.storage.from("fleet-photos").createSignedUrl(vehicle.photo_path, 60 * 60 * 24 * 7);
+      const { data: signed } = await service!.storage.from("fleet-photos").createSignedUrl(vehicle.photo_path, 60 * 60 * 24 * 7);
       return { ...vehicle, photo_url: signed?.signedUrl ?? null };
     }));
     return NextResponse.json({ vehicles, showWorkspaceOwner: role === "super_admin" });
