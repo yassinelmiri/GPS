@@ -3,7 +3,7 @@
 import { FormEvent,useCallback,useEffect,useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { ArrowLeft,MapPinned,Plus,RefreshCw,LoaderCircle,Trash2,CircleDot,ShieldCheck } from "lucide-react";
+import { ArrowLeft,Plus,RefreshCw,LoaderCircle,Trash2,CircleDot } from "lucide-react";
 import Modal from "@/components/ui/modal";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
 
@@ -13,7 +13,7 @@ type Shape={type:"circle";center:{latitude:number;longitude:number};radius_m:num
 type Geofence={id:string;name:string;shape:Shape;created_at:string};
 export default function GeofencesPage(){
  const [items,setItems]=useState<Geofence[]>([]); const [modalOpen,setModalOpen]=useState(false); const [deleteId,setDeleteId]=useState<string|null>(null); const [deleting,setDeleting]=useState(false);
- const [name,setName]=useState("");const [latitude,setLatitude]=useState("33.5731");const [longitude,setLongitude]=useState("-7.5898");const [radius,setRadius]=useState("500");
+ const [name,setName]=useState("");const [zoneType,setZoneType]=useState<"authorized"|"restricted">("authorized");const [latitude,setLatitude]=useState("33.5731");const [longitude,setLongitude]=useState("-7.5898");const [radius,setRadius]=useState("500");
  const [loading,setLoading]=useState(true);const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [notice,setNotice]=useState("");
  const load=useCallback(async()=>{setLoading(true);setError("");try{const r=await fetch("/api/geofences",{cache:"no-store"});const d=await r.json();if(!r.ok)throw new Error(d.error||"Chargement impossible.");setItems(d.geofences||[]);}catch(e){setError(e instanceof Error?e.message:"Erreur.");}finally{setLoading(false);}},[]);
  useEffect(()=>{void load();},[load]);
@@ -24,7 +24,7 @@ export default function GeofencesPage(){
  {error&&<p role="alert" className="mb-4 rounded-xl bg-red-50 border border-red-200 p-3 text-sm text-red-700">{error}</p>}{notice&&<p className="mb-4 rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-sm text-emerald-700">{notice}</p>}
  <Modal open={modalOpen} title="Créer une zone circulaire" description="Choisissez directement le centre sur la carte et ajustez le rayon." onClose={()=>setModalOpen(false)} size="xl">
  <form onSubmit={submit} className="space-y-4">
-  <label className="block text-sm font-semibold">Nom de la zone *<input required minLength={2} maxLength={100} value={name} onChange={e=>setName(e.target.value)} placeholder="Dépôt principal" className="mt-1.5 w-full border border-slate-200 rounded-xl p-3 font-normal"/></label><label className="block text-sm font-semibold">Type de zone<select value={zoneType} onChange={e=>setZoneType(e.target.value as "authorized"|"restricted")} className="mt-1.5 w-full border border-slate-200 rounded-xl bg-white p-3 font-normal"><option value="authorized">Zone autorisée — alerter à la sortie</option><option value="restricted">Zone interdite — alerter à l’entrée</option></select></label><label className="block text-sm font-semibold">Type de zone<select value={zoneType} onChange={e=>setZoneType(e.target.value as "authorized"|"restricted")} className="mt-1.5 w-full border border-slate-200 rounded-xl bg-white p-3 font-normal"><option value="authorized">Zone autorisée — alerter à la sortie</option><option value="restricted">Zone interdite — alerter à l’entrée</option></select></label>
+  <label className="block text-sm font-semibold">Nom de la zone *<input required minLength={2} maxLength={100} value={name} onChange={e=>setName(e.target.value)} placeholder="Dépôt principal" className="mt-1.5 w-full border border-slate-200 rounded-xl p-3 font-normal"/></label><label className="block text-sm font-semibold">Type de zone<select value={zoneType} onChange={e=>setZoneType(e.target.value as "authorized"|"restricted")} className="mt-1.5 w-full border border-slate-200 rounded-xl bg-white p-3 font-normal"><option value="authorized">Zone autorisée — alerter à la sortie</option><option value="restricted">Zone interdite — alerter à l’entrée</option></select></label>
   <GeofenceMapPicker latitude={Number(latitude)} longitude={Number(longitude)} radius={Number(radius)} onChange={(lat,lng)=>{setLatitude(String(lat));setLongitude(String(lng));}}/>
   <div className="grid gap-3 sm:grid-cols-2">
    <div className="rounded-xl border border-slate-200 p-3"><p className="text-xs font-semibold text-slate-500 mb-2">CENTRE SÉLECTIONNÉ</p><p className="font-mono text-sm">{latitude}, {longitude}</p><p className="mt-1 text-xs text-slate-400">Latitude · Longitude</p></div>
