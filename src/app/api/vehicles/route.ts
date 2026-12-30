@@ -9,6 +9,7 @@ const vehicleSchema = z.object({
   model: z.string().trim().max(80).optional().or(z.literal("")),
   category: z.string().trim().max(60).optional().or(z.literal("")),
   status: z.enum(["moving", "stopped", "offline"]).default("offline"),
+  assigned_driver_id: z.string().uuid().nullable().optional(),
 });
 
 function serviceClient() {
@@ -24,7 +25,7 @@ export async function GET() {
     if (!user) return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
     if (!companyId) return NextResponse.json({ error: "Aucune entreprise associée à ce compte." }, { status: 403 });
 
-    const columns = "id,registration,make,model,category,status,created_at,workspace_owner_id";
+    const columns = "id,registration,make,model,category,status,created_at,workspace_owner_id,assigned_driver_id,drivers(full_name,phone)";
     const { data, error } = await supabase.from("vehicles").select(columns).eq("company_id", companyId).order("created_at", { ascending: false });
     if (error) throw error;
 
@@ -60,7 +61,8 @@ export async function POST(request: Request) {
     if (!["super_admin", "company_admin", "fleet_manager"].includes(role ?? "")) return NextResponse.json({ error: "Permission insuffisante." }, { status: 403 });
     const parsed = vehicleSchema.safeParse(await request.json());
     if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Données invalides." }, { status: 400 });
-    const { data, error } = await supabase.from("vehicles").insert({ ...parsed.data, company_id: companyId }).select("id,registration,make,model,category,status,created_at,workspace_owner_id").single();
+    if (parsed.data.assigned_driver_id) { const { data: driver } = await supabase.from("drivers").select("id").eq("id", parsed.data.assigned_driver_id).eq("company_id", companyId).maybeSingle(); if (!driver) return NextResponse.json({ error: "Conducteur introuvable dans votre entreprise." }, { status: 400 }); }
+    const { data, error } = await supabase.from("vehicles").insert({ ...parsed.data, company_id: companyId, assigned_driver_id: parsed.data.assigned_driver_id ?? null }).select("id,registration,make,model,category,status,created_at,workspace_owner_id,assigned_driver_id").single();
     if (error) {
       if (error.code === "23505") return NextResponse.json({ error: "Cette immatriculation existe déjà dans votre parc." }, { status: 409 });
       throw error;
