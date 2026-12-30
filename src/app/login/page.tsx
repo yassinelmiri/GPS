@@ -4,6 +4,7 @@ import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { clearFleetLocalCache } from "@/lib/client-cache";
 import { ArrowLeft, Eye, EyeOff, LockKeyhole, Mail, MapPinned, ShieldCheck, Truck } from "lucide-react";
 
 export default function LoginPage() {
@@ -19,6 +20,7 @@ export default function LoginPage() {
     setBusy(true);
     setError("");
     try {
+      clearFleetLocalCache();
       const supabase = createClient();
       const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
       if (error) throw error;
