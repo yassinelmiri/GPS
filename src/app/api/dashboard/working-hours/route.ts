@@ -34,6 +34,10 @@ function canManage(role: string | null) {
   return role === "super_admin" || role === "company_admin";
 }
 
+function normalizeSettings<T extends { start_time: string; end_time: string }>(value: T) {
+  return { ...value, start_time: value.start_time.slice(0, 5), end_time: value.end_time.slice(0, 5) };
+}
+
 export async function GET() {
   try {
     const { user, companyId, role } = await getCurrentCompany();
@@ -48,7 +52,7 @@ export async function GET() {
       .eq("workspace_owner_id", user.id)
       .maybeSingle();
     if (error) throw error;
-    return NextResponse.json({ settings: data ?? defaults, isCustomized: Boolean(data) });
+    return NextResponse.json({ settings: data ? normalizeSettings(data) : defaults, isCustomized: Boolean(data) });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Erreur serveur." }, { status: 500 });
   }
@@ -81,7 +85,7 @@ export async function PATCH(request: Request) {
       .select("work_days,start_time,end_time,timezone,alert_engine_outside_hours,alert_engine_non_working_days")
       .single();
     if (error) throw error;
-    return NextResponse.json({ settings: data, saved: true });
+    return NextResponse.json({ settings: normalizeSettings(data), saved: true });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Impossible d'enregistrer les horaires." }, { status: 500 });
   }
