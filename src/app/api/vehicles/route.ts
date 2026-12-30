@@ -25,7 +25,7 @@ export async function GET() {
     if (!user) return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
     if (!companyId) return NextResponse.json({ error: "Aucune entreprise associée à ce compte." }, { status: 403 });
 
-    const columns = "id,registration,make,model,category,status,created_at,workspace_owner_id,assigned_driver_id,drivers(full_name,phone)";
+    const columns = "id,registration,make,model,category,status,created_at,workspace_owner_id,assigned_driver_id,photo_path,drivers(full_name,phone)";
     const { data, error } = await supabase.from("vehicles").select(columns).eq("company_id", companyId).order("created_at", { ascending: false });
     if (error) throw error;
 
@@ -47,6 +47,12 @@ export async function GET() {
         workspace_owner_email: roleById.get(v.workspace_owner_id ?? "") === "company_admin" ? "Administrateur" : (v.workspace_owner_id === user.id ? "PROPRIÉTAIRE" : "Compte administrateur"),
       }));
     }
+    const service = serviceClient();
+    vehicles = await Promise.all(vehicles.map(async (vehicle) => {
+      if (!vehicle.photo_path) return { ...vehicle, photo_url: null };
+      const { data: signed } = await service.storage.from("fleet-photos").createSignedUrl(vehicle.photo_path, 60 * 60);
+      return { ...vehicle, photo_url: signed?.signedUrl ?? null };
+    }));
     return NextResponse.json({ vehicles, showWorkspaceOwner: role === "super_admin" });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Erreur serveur." }, { status: 500 });
