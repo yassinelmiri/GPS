@@ -61,9 +61,11 @@ export async function POST(request: Request) {
   if (!vehicle) return NextResponse.json({ error: "This GPS device is not assigned to a vehicle." }, { status: 409 });
 
   const recordedAt = parsed.data.recorded_at ?? new Date().toISOString();
-  const [{ data: previous }, { data: geofences, error: geofenceError }] = await Promise.all([
+  const [previousResult, geofenceResult] = await Promise.all([
     admin.from("gps_positions")
-      .select("latitude,longitude,recorded_at")
+      .select("latitude,longitude,recorded_at,engine_on")
+      .eq("company_id", device.company_id)
+      .eq("workspace_owner_id", device.workspace_owner_id)
       .eq("vehicle_id", vehicle.id)
       .eq("source", "live")
       .order("recorded_at", { ascending: false })
@@ -71,8 +73,25 @@ export async function POST(request: Request) {
       .maybeSingle(),
     admin.from("geofences")
       .select("id,name,shape")
-      .eq("company_id", device.company_id),
+      .eq("company_id", device.company_id)
+      .eq("workspace_owner_id", device.workspace_owner_id),
   ]);
+  let previous = previousResult.data;
+  if (previousResult.error && ["42703", "PGRST204"].includes(previousResult.error.code ?? "")) {
+    const legacyPrevious = await admin.from("gps_positions")
+      .select("latitude,longitude,recorded_at")
+      .eq("company_id", device.company_id)
+      .eq("workspace_owner_id", device.workspace_owner_id)
+      .eq("vehicle_id", vehicle.id)
+      .eq("source", "live")
+      .order("recorded_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    previous = legacyPrevious.data ? { ...legacyPrevious.data, engine_on: null } : null;
+  } else if (previousResult.error) {
+    return NextResponse.json({ error: "Unable to load previous GPS position." }, { status: 500 });
+  }
+  const { data: geofences, error: geofenceError } = geofenceResult;
   if (geofenceError) return NextResponse.json({ error: "Unable to load geofences." }, { status: 500 });
 
   const basePosition = {
@@ -173,6 +192,80 @@ export async function POST(request: Request) {
   if (transitions.length) {
     const { error: alertError } = await admin.from("alerts").insert(transitions);
     if (alertError) return NextResponse.json({ error: "Position saved, but geofence alert creation failed." }, { status: 500 });
+  }
+
+
+  // Detect engine start outside this administrator's own working schedule.
+  // The event is emitted only on an OFF -> ON transition, never on every GPS ping.
+  if (previous?.engine_on === false && parsed.data.engine_on === true) {
+    const { data: schedule, error: scheduleError } = await admin.from("fleet_working_hours")
+      .select("work_days,start_time,end_time,timezone,alert_engine_outside_hours,alert_engine_non_working_days")
+      .eq("company_id", device.company_id)
+      .eq("workspace_owner_id", device.workspace_owner_id)
+      .maybeSingle();
+    if (scheduleError && scheduleError.code !== "42P01") {
+      return NextResponse.json({ error: "Unable to load fleet working hours." }, { status: 500 });
+    }
+    if (schedule) {
+      const localParts = new Intl.DateTimeFormat("en-US", {
+        timeZone: schedule.timezone,
+        weekday: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+      }).formatToParts(new Date(recordedAt));
+      const part = (type: string) => localParts.find((item) => item.type === type)?.value ?? "";
+      const weekdayIndex: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+      const localDay = weekdayIndex[part("weekday")];
+      const localMinutes = Number(part("hour")) * 60 + Number(part("minute"));
+      const toMinutes = (value: string) => {
+        const [hours, minutes] = value.split(":").map(Number);
+        return hours * 60 + minutes;
+      };
+      const startMinutes = toMinutes(schedule.start_time);
+      const endMinutes = toMinutes(schedule.end_time);
+      const workDays = (schedule.work_days ?? []) as number[];
+      const isWorkDay = workDays.includes(localDay);
+      const isWithinHours = startMinutes < endMinutes
+        ? isWorkDay && localMinutes >= startMinutes && localMinutes < endMinutes
+        : (isWorkDay && localMinutes >= startMinutes)
+          || (workDays.includes((localDay + 6) % 7) && localMinutes < endMinutes);
+
+      let scheduleAlert: { kind: string; message: string } | null = null;
+      if (!isWorkDay && schedule.alert_engine_non_working_days) {
+        scheduleAlert = {
+          kind: "engine_on_non_working_day",
+          message: "Le moteur a été démarré un jour non travaillé selon le planning de votre entreprise.",
+        };
+      } else if (isWorkDay && !isWithinHours && schedule.alert_engine_outside_hours) {
+        scheduleAlert = {
+          kind: "engine_on_outside_hours",
+          message: "Le moteur a été démarré en dehors des horaires de travail configurés.",
+        };
+      }
+      if (scheduleAlert) {
+        const since = new Date(new Date(recordedAt).getTime() - 15 * 60 * 1000).toISOString();
+        const { data: recent, error: recentError } = await admin.from("alerts")
+          .select("id")
+          .eq("company_id", device.company_id)
+          .eq("workspace_owner_id", device.workspace_owner_id)
+          .eq("vehicle_id", vehicle.id)
+          .eq("kind", scheduleAlert.kind)
+          .gte("created_at", since)
+          .limit(1);
+        if (recentError) return NextResponse.json({ error: "Unable to check recent working-hours alerts." }, { status: 500 });
+        if (!recent?.length) {
+          const { error: alertError } = await admin.from("alerts").insert({
+            company_id: device.company_id,
+            workspace_owner_id: device.workspace_owner_id,
+            vehicle_id: vehicle.id,
+            kind: scheduleAlert.kind,
+            message: scheduleAlert.message,
+          });
+          if (alertError) return NextResponse.json({ error: "Position saved, but working-hours alert creation failed." }, { status: 500 });
+        }
+      }
+    }
   }
 
   const status = parsed.data.speed_kmh > 3 ? "moving" : "stopped";
