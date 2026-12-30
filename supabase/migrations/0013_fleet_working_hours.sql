@@ -4,6 +4,7 @@ create table if not exists public.fleet_working_hours (
   company_id uuid not null references public.companies(id) on delete cascade,
   workspace_owner_id uuid not null references auth.users(id) on delete cascade,
   work_days smallint[] not null default array[1,2,3,4,5]::smallint[],
+  holidays date[] not null default '{}'::date[],
   start_time time not null default time '08:00',
   end_time time not null default time '18:00',
   timezone text not null default 'Africa/Casablanca',
