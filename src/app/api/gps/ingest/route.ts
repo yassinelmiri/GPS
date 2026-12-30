@@ -199,7 +199,7 @@ export async function POST(request: Request) {
   // The event is emitted only on an OFF -> ON transition, never on every GPS ping.
   if (previous?.engine_on === false && parsed.data.engine_on === true) {
     const { data: schedule, error: scheduleError } = await admin.from("fleet_working_hours")
-      .select("work_days,start_time,end_time,timezone,alert_engine_outside_hours,alert_engine_non_working_days")
+      .select("work_days,holidays,start_time,end_time,timezone,alert_engine_outside_hours,alert_engine_non_working_days")
       .eq("company_id", device.company_id)
       .eq("workspace_owner_id", device.workspace_owner_id)
       .maybeSingle();
@@ -218,6 +218,13 @@ export async function POST(request: Request) {
       const weekdayIndex: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
       const localDay = weekdayIndex[part("weekday")];
       const localMinutes = Number(part("hour")) * 60 + Number(part("minute"));
+      const localDate = new Intl.DateTimeFormat("en-CA", {
+        timeZone: schedule.timezone,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).format(new Date(recordedAt));
+      const isHoliday = ((schedule.holidays ?? []) as string[]).includes(localDate);
       const toMinutes = (value: string) => {
         const [hours, minutes] = value.split(":").map(Number);
         return hours * 60 + minutes;
@@ -232,12 +239,14 @@ export async function POST(request: Request) {
           || (workDays.includes((localDay + 6) % 7) && localMinutes < endMinutes);
 
       let scheduleAlert: { kind: string; message: string } | null = null;
-      if (!isWorkDay && schedule.alert_engine_non_working_days) {
+      if ((!isWorkDay || isHoliday) && schedule.alert_engine_non_working_days) {
         scheduleAlert = {
           kind: "engine_on_non_working_day",
-          message: "Le moteur a été démarré un jour non travaillé selon le planning de votre entreprise.",
+          message: isHoliday
+            ? "Le moteur a été démarré pendant un jour férié ou une fermeture exceptionnelle."
+            : "Le moteur a été démarré un jour non travaillé selon le planning de votre entreprise.",
         };
-      } else if (isWorkDay && !isWithinHours && schedule.alert_engine_outside_hours) {
+      } else if (isWorkDay && !isHoliday && !isWithinHours && schedule.alert_engine_outside_hours) {
         scheduleAlert = {
           kind: "engine_on_outside_hours",
           message: "Le moteur a été démarré en dehors des horaires de travail configurés.",
