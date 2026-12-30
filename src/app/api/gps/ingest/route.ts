@@ -178,14 +178,26 @@ export async function POST(request: Request) {
   const { error: updateError } = await admin.from("vehicles").update(vehicleUpdate).eq("id", vehicle.id).eq("company_id", device.company_id);
   if (updateError) return NextResponse.json({ error: "Position saved, but vehicle status update failed." }, { status: 500 });
 
-  const { data: activeTrip, error: activeTripError } = await admin.from("trips").select("id,distance_km,last_movement_at,started_at").eq("company_id", device.company_id).eq("vehicle_id", vehicle.id).is("ended_at", null).order("started_at", { ascending: false }).limit(1).maybeSingle();
+  const { data: activeTrip, error: activeTripError } = await admin.from("trips").select("id,distance_km,last_movement_at,started_at").eq("company_id", device.company_id).eq("vehicle_id", vehicle.id).eq("source", "gps").is("ended_at", null).order("started_at", { ascending: false }).limit(1).maybeSingle();
   if (activeTripError) return NextResponse.json({ error: "Unable to read active trip." }, { status: 500 });
   if (parsed.data.speed_kmh >= 5 && !activeTrip) {
-    const { error: startTripError } = await admin.from("trips").insert({ company_id: device.company_id, workspace_owner_id: device.workspace_owner_id, vehicle_id: vehicle.id, started_at: recordedAt, distance_km: 0, source: "gps", last_movement_at: recordedAt, start_latitude: parsed.data.latitude, start_longitude: parsed.data.longitude });
+    const { error: startTripError } = await admin.from("trips").insert({ company_id: device.company_id, workspace_owner_id: device.workspace_owner_id, vehicle_id: vehicle.id, started_at: recordedAt, distance_km: 0, source: "gps", last_movement_at: recordedAt, start_latitude: parsed.data.latitude, start_longitude: parsed.data.longitude, end_latitude: parsed.data.latitude, end_longitude: parsed.data.longitude });
     if (startTripError) return NextResponse.json({ error: "Unable to start automatic trip." }, { status: 500 });
   } else if (parsed.data.speed_kmh >= 5 && activeTrip) {
-    const deltaKm = previous ? distanceMeters(previous.latitude, previous.longitude, parsed.data.latitude, parsed.data.longitude) / 1000 : 0;
-    const { error: distanceError } = await admin.from("trips").update({ distance_km: Number(activeTrip.distance_km ?? 0) + deltaKm, last_movement_at: recordedAt, end_latitude: parsed.data.latitude, end_longitude: parsed.data.longitude }).eq("id", activeTrip.id).eq("company_id", device.company_id);
+    // Reject stale/out-of-order packets and implausible GPS jumps from trip totals.
+    const previousAt = previous ? new Date(previous.recorded_at).getTime() : NaN;
+    const currentAt = new Date(recordedAt).getTime();
+    const elapsedHours = (currentAt - previousAt) / 3_600_000;
+    const deltaKm = previous && Number.isFinite(elapsedHours) && elapsedHours > 0
+      ? distanceMeters(previous.latitude, previous.longitude, parsed.data.latitude, parsed.data.longitude) / 1000
+      : 0;
+    const plausible = elapsedHours > 0 && deltaKm <= Math.max(0.5, elapsedHours * 180);
+    const { error: distanceError } = await admin.from("trips").update({
+      distance_km: Number(activeTrip.distance_km ?? 0) + (plausible ? deltaKm : 0),
+      last_movement_at: recordedAt,
+      end_latitude: parsed.data.latitude,
+      end_longitude: parsed.data.longitude,
+    }).eq("id", activeTrip.id).eq("company_id", device.company_id);
     if (distanceError) return NextResponse.json({ error: "Unable to update automatic trip distance." }, { status: 500 });
   } else if (parsed.data.speed_kmh <= 3 && activeTrip) {
     const lastMovement = new Date(activeTrip.last_movement_at ?? activeTrip.started_at).getTime();
