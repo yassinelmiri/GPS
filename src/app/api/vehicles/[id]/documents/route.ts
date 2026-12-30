@@ -73,7 +73,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     if (!vehicle.workspace_owner_id) return NextResponse.json({ error: "Espace administrateur du véhicule introuvable." }, { status: 409 });
 
     const extension = file.type === "application/pdf" ? "pdf" : file.type === "image/jpeg" ? "jpg" : file.type === "image/png" ? "png" : "webp";
-    const safeName = file.name.replace(/[\\/\\0-\\x1f]/g, "_").slice(0, 160) || `document.${extension}`;
+    const safeName = file.name.replace(/[\\/]/g, "_").replace(/[\\u0000-\\u001f]/g, "_").slice(0, 160) || `document.${extension}`;
     uploadedPath = `${companyId}/${vehicle.workspace_owner_id}/${id}/${crypto.randomUUID()}.${extension}`;
     const { error: uploadError } = await supabase.storage.from(BUCKET).upload(uploadedPath, file, {
       contentType: file.type, upsert: false, cacheControl: "3600",
