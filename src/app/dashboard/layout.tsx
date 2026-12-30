@@ -100,7 +100,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           const active = href === "/dashboard" ? pathname === href : pathname === href || pathname.startsWith(href + "/");
           return <Link key={href} href={href} aria-current={active ? "page" : undefined}
             className={"fleet-nav-link flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold transition " + (active ? "is-active" : "")}>
-            <Icon size={18}/><span>{label}</span>{active && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-red-400"/>}
+            <span className="fleet-nav-icon"><Icon size={18} strokeWidth={1.9}/></span><span>{label}</span>{active && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-red-400"/>}
           </Link>;
         })}
       </nav>
