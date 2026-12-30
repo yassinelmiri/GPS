@@ -7,6 +7,10 @@ const schema = z.object({
   started_at: z.string().datetime({ offset: true }),
   ended_at: z.string().datetime({ offset: true }).nullable().optional(),
   distance_km: z.coerce.number().min(0).max(1000000).nullable().optional(),
+}).superRefine((value, context) => {
+  if (value.ended_at && new Date(value.ended_at).getTime() < new Date(value.started_at).getTime()) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["ended_at"], message: "La fin du trajet doit être postérieure au départ." });
+  }
 });
 
 export async function GET() {
@@ -34,6 +38,12 @@ export async function POST(request: Request) {
     if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Données invalides." }, { status: 400 });
     const { data: vehicle } = await supabase.from("vehicles").select("id").eq("id", parsed.data.vehicle_id).eq("company_id", companyId).maybeSingle();
     if (!vehicle) return NextResponse.json({ error: "Véhicule introuvable." }, { status: 404 });
+    const { data: activeTrip } = await supabase.from("trips").select("id")
+      .eq("company_id", companyId).eq("vehicle_id", parsed.data.vehicle_id)
+      .eq("source", "manual").is("ended_at", null).maybeSingle();
+    if (!parsed.data.ended_at && activeTrip) {
+      return NextResponse.json({ error: "Ce véhicule possède déjà un trajet manuel en cours." }, { status: 409 });
+    }
     const { data, error } = await supabase.from("trips").insert({
       ...parsed.data, company_id: companyId,
       ended_at: parsed.data.ended_at ?? null,
