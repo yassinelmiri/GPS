@@ -8,7 +8,8 @@ export async function GET() {
     const { supabase, user, companyId, role } = await getCurrentCompany();
     if (!user) return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
     if (!companyId || !(await hasModuleAccess(supabase,user.id,companyId,role,"drivers",false))) return NextResponse.json({ error: "Accès aux analyses conducteurs non autorisé." }, { status: 403 });
-    const since = new Date(Date.now()-30*24*60*60*1000).toISOString();\n    const [driversResult,vehiclesResult,tripsResult,alertsResult] = await Promise.all([
+    const since = new Date(Date.now()-30*24*60*60*1000).toISOString();
+    const [driversResult,vehiclesResult,tripsResult,alertsResult] = await Promise.all([
       supabase.from("drivers").select("id,full_name").eq("company_id",companyId),
       supabase.from("vehicles").select("id,registration,assigned_driver_id").eq("company_id",companyId),
       supabase.from("trips").select("vehicle_id,started_at,ended_at").eq("company_id",companyId).gte("started_at",since).order("started_at",{ascending:false}).limit(3000),
