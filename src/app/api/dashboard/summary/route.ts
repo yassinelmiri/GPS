@@ -34,6 +34,7 @@ export async function GET() {
     for (const position of positions.data ?? []) if (!latest.has(position.vehicle_id)) latest.set(position.vehicle_id, position);
     const rows = vehicles.data ?? [];
     return NextResponse.json({
+      cacheScope: `${companyId}:${user.id}`,
       branding: company.data ?? { dashboard_title: "TRAKSYLA", dashboard_color: "#dc2626", logo_url: null },
       actorRole: role,
       accessModules,
