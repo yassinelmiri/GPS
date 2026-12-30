@@ -18,7 +18,10 @@ const localDateTime = () => new Date(Date.now() - new Date().getTimezoneOffset()
 
 export default function FuelPage() {
   const [vehicles,setVehicles]=useState<Vehicle[]>([]);
-  const [logs,setLogs]=useState<FuelLog[]>([]);\n  const [consumption,setConsumption]=useState<Consumption[]>([]);\n  const [losses,setLosses]=useState<Loss[]>([]);\n  const [telemetryAvailable,setTelemetryAvailable]=useState(false);
+  const [logs,setLogs]=useState<FuelLog[]>([]);
+  const [consumption,setConsumption]=useState<Consumption[]>([]);
+  const [losses,setLosses]=useState<Loss[]>([]);
+  const [telemetryAvailable,setTelemetryAvailable]=useState(false);
   const [vehicleId,setVehicleId]=useState("");
   const [loggedAt,setLoggedAt]=useState(localDateTime());
   const [liters,setLiters]=useState("");
