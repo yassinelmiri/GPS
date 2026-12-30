@@ -15,3 +15,20 @@ export async function GET() {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Erreur serveur." }, { status: 500 });
   }
 }
+
+export async function PATCH() {
+  try {
+    const { supabase, user, companyId } = await getCurrentCompany();
+    if (!user) return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
+    if (!companyId) return NextResponse.json({ error: "Entreprise introuvable." }, { status: 403 });
+    const { data, error } = await supabase.from("alerts")
+      .update({ read_at: new Date().toISOString() })
+      .eq("company_id", companyId)
+      .is("read_at", null)
+      .select("id");
+    if (error) throw error;
+    return NextResponse.json({ updated: data?.length ?? 0 });
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Erreur serveur." }, { status: 500 });
+  }
+}
