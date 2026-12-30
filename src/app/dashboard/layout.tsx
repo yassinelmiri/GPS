@@ -63,6 +63,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     const allowed = summary?.accessModules;
     return items.filter((item) => {
       if ((item.key === "appearance" || item.key === "working_hours") && summary?.actorRole !== "super_admin" && summary?.actorRole !== "company_admin") return false;
+      if (item.key === "working_hours" && (summary?.actorRole === "super_admin" || summary?.actorRole === "company_admin")) return true;
       return item.key === "dashboard" || !allowed || allowed.includes(item.key);
     });
   }, [summary]);
